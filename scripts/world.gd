@@ -49,12 +49,10 @@ func _ready() -> void:
 	_build_terrain()
 	_build_water()
 	_build_static()
-	# trees and bushes (crowns.js), grass and flowers (flora.js); --old-trees / --old-grass draw the earlier stand-ins
+	# the trees and bushes are this build's own models (the owner chose to keep and grow them); grass and flowers come
+	# from the prototype (flora.js). --old-grass draws the earlier stand-in grass for comparison
 	var args := OS.get_cmdline_user_args()
-	if "--old-trees" in args:
-		_build_trees(); _build_bushes()
-	else:
-		crowns = Crowns.new(); add_child(crowns); crowns.build(self)
+	_build_trees(); _build_bushes()
 	if "--old-grass" in args:
 		_build_grass(); _build_flowers()
 	else:
