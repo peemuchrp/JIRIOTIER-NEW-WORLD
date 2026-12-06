@@ -13,6 +13,7 @@ var world: World
 var player: Player
 var camera: Camera3D
 var hud: Hud
+var game: Game
 
 var px := 4                        # screen pixels per texel
 var yaw := 0.0
@@ -21,6 +22,7 @@ var _zoom_now := 21.7
 var _focus := Vector3.ZERO
 var _shot := ""
 var _shot_frames := 0
+var _demo := false
 
 
 func _ready() -> void:
@@ -42,6 +44,15 @@ func _ready() -> void:
 	player.setup(world)
 	player.position = Vector3(world.spawn.x, world.height(world.spawn.x, world.spawn.y) + 0.1, world.spawn.y)
 	_focus = player.position
+	game = Game.new()
+	world.add_child(game)
+	player.game = game
+	game.setup(world, player)
+	for a in [["cam_left", KEY_Z], ["cam_right", KEY_X]]:      # Q is the ultimate, so the view turns on Z / X
+		InputMap.action_erase_events(a[0])
+		var ev := InputEventKey.new()
+		ev.physical_keycode = a[1]
+		InputMap.action_add_event(a[0], ev)
 
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -64,6 +75,7 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.main = self
 	add_child(hud)
+	hud.bind(game)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
@@ -71,6 +83,8 @@ func _ready() -> void:
 		if a.begins_with("--shot="): _shot = a.substr(7)
 		if a.begins_with("--yaw="): yaw = deg_to_rad(float(a.substr(6)))
 		if a.begins_with("--zoom="): zoom = float(a.substr(7)); _zoom_now = zoom
+		if a.begins_with("--demo"): _demo = true
+		if a.begins_with("--touch"): hud.touch = true
 		if a.begins_with("--at="):
 			var v := a.substr(5).split(",")
 			player.position = Vector3(float(v[0]), world.height(float(v[0]), float(v[1])) + 0.1, float(v[1]))
@@ -87,6 +101,13 @@ func _layout() -> void:
 
 
 func _process(delta: float) -> void:
+	# hit-stop: the world holds its breath for a few hundredths of a second when a blow lands
+	var real := delta / maxf(Engine.time_scale, 0.001)
+	if game.freeze > 0.0:
+		game.freeze -= real
+		Engine.time_scale = 0.04
+	else:
+		Engine.time_scale = 1.0
 	# input -> hero
 	var stick := Input.get_vector("move_left", "move_right", "move_up", "move_down") + hud.stick
 	if stick.length() > 1.0:
@@ -95,7 +116,7 @@ func _process(delta: float) -> void:
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
 	player.move_dir = right * stick.x - fwd * stick.y
 	player.running = Input.is_action_pressed("run") or hud.run_on or hud.stick.length() > 0.92
-	yaw += (float(Input.is_action_pressed("cam_left")) - float(Input.is_action_pressed("cam_right"))) * 1.6 * delta
+	yaw += (float(Input.is_action_pressed("cam_left")) - float(Input.is_action_pressed("cam_right")) + hud.cam_turn()) * 1.6 * real
 
 	# camera: follow, then snap to the texel grid
 	_zoom_now = lerpf(_zoom_now, zoom, 1.0 - exp(-10.0 * delta))
@@ -105,6 +126,8 @@ func _process(delta: float) -> void:
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	var texel := camera.size / float(viewport.size.y)
 	var pos := _focus + b.z * 90.0
+	if game.shake > 0.0:
+		pos += (b.x * randf_range(-1, 1) + b.y * randf_range(-1, 1)) * game.shake * 0.6
 	var lx := pos.dot(b.x) / texel
 	var ly := pos.dot(b.y) / texel
 	var sx := roundf(lx)
@@ -114,6 +137,8 @@ func _process(delta: float) -> void:
 	container.position = Vector2(-px, -px) + Vector2(sx - lx, -(sy - ly)) * px
 	world.motes.global_position = Vector3(_focus.x, _focus.y + 1.2, _focus.z)
 
+	if _demo and _shot_frames % 24 == 5:
+		player.press("attack")
 	if _shot != "":
 		_shot_frames += 1
 		if _shot_frames == 90:
@@ -127,11 +152,21 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.button_index == MOUSE_BUTTON_WHEEL_DOWN: zoom_by(1.1)
 	if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 		yaw -= e.relative.x * 0.006
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		player.press("attack")
 	if e is InputEventKey and e.pressed and not e.echo:
-		var i: int = e.keycode - KEY_1
-		if i >= 0 and i < Player.SLOTS.size():       # 1-7: take an outfit piece off or put it back on
-			var s: String = Player.SLOTS[i]
-			player.set_slot(s, not player.slots[s].visible)
+		match e.physical_keycode:
+			KEY_J: player.press("attack")
+			KEY_K: player.press("launch")
+			KEY_L: player.press("fire")
+			KEY_SPACE: player.press("dash")
+			KEY_Q: player.press("ult")
+			KEY_F: game.drink()
+
+
+## where a point of the world lands on the screen
+func to_screen(p: Vector3) -> Vector2:
+	return camera.unproject_position(p) * px + container.position
 
 
 func zoom_by(f: float) -> void:

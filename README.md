@@ -31,3 +31,16 @@ Open the folder in **Godot 4.4** and press Play.
 ## Next
 
 Combat (4-hit combo, dash/parry, launcher), enemies, free equipment of weapons and armour, RPG systems.
+
+## State (0.3)
+
+The vale is the browser prototype's own world, converted by `tools/world_convert.py` into `world/` (height field, splat map,
+built meshes, plants, fires, creature spawns) and assembled by `scripts/world.gd`. Shaders follow the prototype's light and
+ground rules, so the colours match it. On top: Neil with the greatsword, a four-stroke combo, dash, launch, ember wave,
+ultimate, potions, experience and levels; mosslings, sporecaps, thornboars, training dummies and the Briarwarden; HUD,
+minimap and touch buttons.
+
+Controls: WASD move, J / click attack, K launch, L ember wave, Space dash, Q ultimate, F potion, Shift run, Z / X turn, wheel zoom.
+Touch: left thumb moves, buttons on the right, drag elsewhere on the right half to turn, pinch to zoom.
+
+![village](docs/look_03_village.png)

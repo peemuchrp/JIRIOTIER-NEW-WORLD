@@ -121,3 +121,16 @@ out = {'water': w['WATER'], 'start': w['start'], 'pond': w['pond'], 'arena': w['
        'sun_dir': r3([info['env']['sunDir'][k] for k in 'xyz'])}
 json.dump(out, open(os.path.join(OUT, 'world.json'), 'w'), separators=(',', ':'))
 for f in sorted(os.listdir(OUT)): print(f, os.path.getsize(os.path.join(OUT, f)))
+
+# ---------------------------------------------------------------- creatures (rest pose, colour per vertex; alpha 1 = glows, unlit)
+import base64
+en = json.load(open(os.path.join(SRC, 'enemies.json'))); ED = os.path.join(DST, 'assets', 'enemies'); os.makedirs(ED, exist_ok=True)
+for name, m in en['models'].items():
+    f = lambda k, t: np.frombuffer(base64.b64decode(m[k]), dtype=t)
+    G = Glb(); P = f('P', np.float32).reshape(-1, 3); at = {'POSITION': G.add(P, 'VEC3', 34962, True), 'NORMAL': G.add(f('N', np.float32).reshape(-1, 3), 'VEC3', 34962),
+        'COLOR_0': G.add(np.clip(f('C', np.float32), 0, 1).reshape(-1, 4), 'VEC4', 34962)}
+    G.write(os.path.join(ED, name + '.glb'), {'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': [{'name': name, 'mesh': 0}],
+        'meshes': [{'name': name, 'primitives': [{'attributes': at, 'indices': G.add(f('I', np.uint32), 'SCALAR', 34963)}]}]})
+    print(name, len(P), P.min(0).round(2), P.max(0).round(2))
+out['enemies'] = en['enemies']      # [type, x, z, hp, camp]
+json.dump(out, open(os.path.join(OUT, 'world.json'), 'w'), separators=(',', ':'))
