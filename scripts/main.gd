@@ -157,6 +157,7 @@ func _ready() -> void:
 		if a.begins_with("--yaw="): yaw = deg_to_rad(float(a.substr(6))); yawT = yaw
 		if a.begins_with("--zoom="): zoomT = baseView() / float(a.substr(7)); zoom = zoomT
 		if a == "--play": _autostart = true
+		if a == "--calm": set_meta("calm", true)
 		if a.begins_with("--trace="): _trace = FileAccess.open(a.substr(8), FileAccess.WRITE)
 		if a.begins_with("--touch"): G.input.touch = true
 		if a.begins_with("--tab="): set_meta("tab", a.substr(6))
@@ -501,6 +502,10 @@ func _process(delta: float) -> void:
 	if not (dt > 0.0): dt = 0.016
 	if _trace != null: dt = 1.0 / 57.0
 	_shot_frames += 1
+	if has_meta("calm"):      # test shots: send the enemies away so they do not disturb the picture
+		for e in G.Enemies.list:
+			if not e.T.dummy:
+				e.x = 5.0; e.z = 5.0; e.hx = 5.0; e.hz = 5.0
 	if has_meta("tab") and _shot_frames == 10: G.RPG.open(get_meta("tab"))
 	for k in _script:
 		if k[0] == _shot_frames:
@@ -651,4 +656,6 @@ func render(dt: float) -> void:
 		shake = 0.0
 	if flash > 0.0: flash = maxf(0.0, flash - dt * 4.5)
 	container.position = Vector2(-4 * px, -4 * px) + Vector2(sx - lx + shx, -(sy - ly) + shy) * px
+	if world.crowns != null: world.crowns.update(dt, G.time)
+	if world.flora != null: world.flora.update(dt, G.time)
 	world.motes.global_position = Vector3(target.x, target.y + 1.2, target.z)

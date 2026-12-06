@@ -17,6 +17,8 @@ var spawn := Vector2(96, 241)
 var sun: DirectionalLight3D
 var sun_dir := Vector3(0.626, 0.742, -0.24)
 var motes: CPUParticles3D
+var crowns: Crowns
+var flora: Flora
 var noise_tex: ImageTexture
 var splat_tex: Texture2D
 var cobble_tex: Texture2D
@@ -47,10 +49,16 @@ func _ready() -> void:
 	_build_terrain()
 	_build_water()
 	_build_static()
-	_build_trees()
-	_build_bushes()
-	_build_grass()
-	_build_flowers()
+	# trees and bushes (crowns.js), grass and flowers (flora.js); --old-trees / --old-grass draw the earlier stand-ins
+	var args := OS.get_cmdline_user_args()
+	if "--old-trees" in args:
+		_build_trees(); _build_bushes()
+	else:
+		crowns = Crowns.new(); add_child(crowns); crowns.build(self)
+	if "--old-grass" in args:
+		_build_grass(); _build_flowers()
+	else:
+		flora = Flora.new(); add_child(flora); flora.build(self)
 	_build_fires()
 	_build_motes()
 
