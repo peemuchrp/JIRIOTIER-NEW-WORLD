@@ -1,6 +1,6 @@
 // A tuft: one upright card that always faces the camera, cut into three blades, coloured as the ground under it.
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, skip_vertex_transform;
 #include "common.gdshaderinc"
 varying vec3 wpos;
 varying vec3 base;
@@ -16,8 +16,8 @@ void vertex() {
 	float ph = o.x * 0.35 + o.z * 0.3;
 	float wind = (sin(TIME * 1.6 + ph) + 0.5 * sin(TIME * 3.3 + ph * 2.1)) * 0.09 * h * h * 6.0;
 	vec3 w = o + right * (VERTEX.x * s + wind) + vec3(0.0, h * s, 0.0);
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
-	NORMAL = (inverse(MODEL_MATRIX) * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
+	NORMAL = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	wpos = w;
 	root = o;
 }
@@ -36,12 +36,11 @@ void fragment() {
 	ALBEDO = vec3(0.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+	EMISSION = lamps(base, wpos);
 }
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		SPECULAR_LIGHT += day_light(base, vec3(0.0, 1.0, 0.0), 0.742, step(0.5, ATTENUATION), wpos);
-	} else {
-		SPECULAR_LIGHT += lamp(base, LIGHT_COLOR, ATTENUATION);
 	}
 }

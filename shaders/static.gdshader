@@ -40,6 +40,7 @@ void fragment() {
 	ALBEDO = vec3(0.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+	EMISSION = lamps(base, wpos);
 }
 
 void light() {
@@ -47,7 +48,5 @@ void light() {
 		float sh = step(0.5, ATTENUATION), ndl = dot(NORMAL, LIGHT);
 		if (built) SPECULAR_LIGHT += built_light(base, shade_k, step(0.05, ndl) * sh, wpos);
 		else SPECULAR_LIGHT += day_light(base, normalize(wnrm), ndl, sh, wpos);
-	} else {
-		SPECULAR_LIGHT += lamp(base, LIGHT_COLOR, ATTENUATION);
 	}
 }

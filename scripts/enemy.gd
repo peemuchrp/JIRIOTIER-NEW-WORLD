@@ -39,6 +39,7 @@ var _move := 0               # which attack the boss chose
 var _wander := Vector2.ZERO
 var _body: MeshInstance3D
 var _mat: ShaderMaterial
+var _flash_set := false
 
 
 func setup(g: Game, k: String, x: float, z: float, health: float) -> void:
@@ -111,8 +112,10 @@ func _die() -> void:
 
 
 func _process(delta: float) -> void:
-	_flash = maxf(0.0, _flash - delta * 7.0)
-	_mat.set_shader_parameter("flash", clampf(_flash, 0.0, 1.0) * 0.85)
+	if _flash > 0.0 or _flash_set:
+		_flash = maxf(0.0, _flash - delta * 7.0)
+		_flash_set = _flash > 0.0
+		_mat.set_shader_parameter("flash", clampf(_flash, 0.0, 1.0) * 0.85)
 	bar_time = maxf(0.0, bar_time - delta)
 	_t += delta
 	_cool -= delta
@@ -123,6 +126,8 @@ func _process(delta: float) -> void:
 	var dist := to.length()
 	var squash := 1.0
 	var lean := 0.0
+	if dist > 55.0 and not aggro and state == "idle":       # far from the hero the vale sleeps
+		return
 
 	if state == "dead":
 		var k := clampf(1.0 - _t / 0.4, 0.0, 1.0)

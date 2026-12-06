@@ -17,6 +17,7 @@ void fragment() {
 	ALBEDO = vec3(0.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+	EMISSION = lamps(base, wpos);
 }
 
 void light() {
@@ -26,7 +27,5 @@ void light() {
 		vec3 hs = mix(vec3(0.80, 0.82, 1.0), vec3(1.03, 1.0, 0.95), smoothstep(0.66, 0.9, q));
 		vec3 c = base * q * hs * mix(vec3(0.70, 0.74, 0.88), vec3(1.0), step(0.5, ATTENUATION));
 		SPECULAR_LIGHT += finish(mix(c, vec3(1.0), flash), wpos);
-	} else {
-		SPECULAR_LIGHT += lamp(base, LIGHT_COLOR, ATTENUATION);
 	}
 }

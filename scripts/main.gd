@@ -23,9 +23,14 @@ var _focus := Vector3.ZERO
 var _shot := ""
 var _shot_frames := 0
 var _demo := false
+var _demo_beam := false
+var _lamp_t := 0.0
+var _fps_t := 2.0
 
 
 func _ready() -> void:
+	if OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile"):
+		RenderingServer.directional_shadow_atlas_set_size(2048, true)
 	RenderingServer.set_default_clear_color(Color(0.07, 0.1, 0.1))
 	container = SubViewportContainer.new()
 	container.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -39,7 +44,9 @@ func _ready() -> void:
 
 	world = World.new()
 	viewport.add_child(world)
+	world.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # only the hero moves on physics ticks
 	player = Player.new()
+	player.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	world.add_child(player)
 	player.setup(world)
 	player.position = Vector3(world.spawn.x, world.height(world.spawn.x, world.spawn.y) + 0.1, world.spawn.y)
@@ -83,7 +90,8 @@ func _ready() -> void:
 		if a.begins_with("--shot="): _shot = a.substr(7)
 		if a.begins_with("--yaw="): yaw = deg_to_rad(float(a.substr(6)))
 		if a.begins_with("--zoom="): zoom = float(a.substr(7)); _zoom_now = zoom
-		if a.begins_with("--demo"): _demo = true
+		if a == "--demo": _demo = true
+		if a == "--beam": _demo_beam = true
 		if a.begins_with("--touch"): hud.touch = true
 		if a.begins_with("--at="):
 			var v := a.substr(5).split(",")
@@ -120,7 +128,11 @@ func _process(delta: float) -> void:
 
 	# camera: follow, then snap to the texel grid
 	_zoom_now = lerpf(_zoom_now, zoom, 1.0 - exp(-10.0 * delta))
-	_focus = _focus.lerp(player.global_position + Vector3(0, 0.9, 0), 1.0 - exp(-7.0 * delta))
+	_focus = _focus.lerp(player.get_global_transform_interpolated().origin + Vector3(0, 0.9, 0), 1.0 - exp(-7.0 * delta))
+	_lamp_t -= real
+	if _lamp_t <= 0.0:
+		_lamp_t = 0.3
+		world.update_lamps(_focus)
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -PITCH)
 	camera.size = _zoom_now * float(viewport.size.y) / (get_viewport_rect().size.y / px)
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
@@ -137,8 +149,18 @@ func _process(delta: float) -> void:
 	container.position = Vector2(-px, -px) + Vector2(sx - lx, -(sy - ly)) * px
 	world.motes.global_position = Vector3(_focus.x, _focus.y + 1.2, _focus.z)
 
+	_fps_t -= real
+	if _fps_t <= 0.0:
+		_fps_t = 3.0
+		print("fps %d  draws %d  prims %d" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
 	if _demo and _shot_frames % 24 == 5:
 		player.press("attack")
+	if _demo_beam:
+		if _shot_frames == 30:
+			player.charging = true
+			player.press("charge")
+		if _shot_frames == 87:
+			player.charging = false
 	if _shot != "":
 		_shot_frames += 1
 		if _shot_frames == 90:
@@ -158,10 +180,14 @@ func _unhandled_input(e: InputEvent) -> void:
 		match e.physical_keycode:
 			KEY_J: player.press("attack")
 			KEY_K: player.press("launch")
-			KEY_L: player.press("fire")
+			KEY_L:
+				player.charging = true
+				player.press("charge")
 			KEY_SPACE: player.press("dash")
 			KEY_Q: player.press("ult")
 			KEY_F: game.drink()
+	if e is InputEventKey and not e.pressed and e.physical_keycode == KEY_L:
+		player.charging = false
 
 
 ## where a point of the world lands on the screen

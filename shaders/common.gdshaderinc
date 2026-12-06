@@ -42,9 +42,18 @@ vec3 built_light(vec3 base, vec3 shade_k, float lit, vec3 wp) {
 	return finish(mix(base * shade_k, base, lit), wp);
 }
 
-// firelight and lanterns: rings of the lamp's colour laid over the surface
-vec3 lamp(vec3 base, vec3 color, float att) {
-	return srgb(base * color * floor(clamp(att, 0.0, 1.0) * 6.0 + 0.5) / 6.0 * 0.13);
+// firelight and lanterns: the four nearest, handed over by world.gd, laid over the surface in rings of their colour.
+// Done here in the one pass (as glow) instead of as real lights, which would draw everything near them again per lamp.
+uniform vec3 lamp_pos[4];
+uniform vec3 lamp_col[4];
+uniform float lamp_rng[4];
+vec3 lamps(vec3 base, vec3 wp) {
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 4; i++) {
+		float att = clamp(1.0 - distance(wp, lamp_pos[i]) / max(lamp_rng[i], 0.01), 0.0, 1.0);
+		sum += lamp_col[i] * floor(att * 6.0 + 0.5) / 6.0;
+	}
+	return srgb(base * sum * 0.36);
 }
 
 // the calm colour of grassy ground; the terrain and the grass tufts both use it, so tufts melt into the field

@@ -7,14 +7,13 @@ extends CharacterBody3D
 const HEIGHT := 2.4
 const WALK := 2.6
 const RUN := 5.6
-## the combo: [clip, first frame, last frame, frame the blade lands, power, reach, half angle, knockback]
+## the combo: [clip, length s, moment the blade lands s, power, reach, half angle, knockback]
 const COMBO := [
-	["ss_attack3", 18, 88, 49, 10.0, 3.1, 1.25, 3.0],
-	["ss_slash5", 12, 72, 38, 10.0, 3.1, 1.35, 3.0],
-	["ss_attack2", 14, 74, 41, 13.0, 3.3, 1.25, 4.5],
-	["ss_slash2", 25, 120, 46, 21.0, 3.6, 1.6, 9.0],
+	["atk1", 0.36, 0.15, 10.0, 3.2, 1.3, 3.0],
+	["atk2", 0.33, 0.14, 10.0, 3.2, 1.35, 3.0],
+	["atk3", 0.33, 0.14, 13.0, 3.4, 1.3, 4.5],
+	["atk4", 0.66, 0.30, 22.0, 3.8, 1.7, 9.0],
 ]
-const SWING_SPEED := 1.75
 
 var game: Game
 var move_dir := Vector3.ZERO      # world space, length 0..1
@@ -30,6 +29,8 @@ var max_energy := 100.0
 var ult := 0.0                    # 0..100
 var state := "move"               # move, attack, dash, launch, fire, ult, hurt, dead
 var combo := 0
+var charging := false             # the fire button is down
+var charge := 0.0                 # 0..1 while gathering the Sunlance
 
 var _facing := 0.0
 var _clip := ""
@@ -56,60 +57,21 @@ func setup(world: World) -> void:
 	floor_snap_length = 0.5
 	floor_max_angle = deg_to_rad(50)
 
-	model = (load("res://assets/hero/neil_armoured.glb") as PackedScene).instantiate()
+	# the prototype's own hero, part by part, with its motions recorded as clips (tools/hero_convert.py). It faces +z.
+	model = Node3D.new()
 	add_child(model)
-	var mat := world.make_material("res://shaders/hero.gdshader")
-	_mat = mat
-	var box := AABB()
-	var first := true
-	var skeleton: Skeleton3D
-	for n in _all(model):
-		if n is Skeleton3D:
-			skeleton = n
+	var rig: Node3D = (load("res://assets/hero/hero.glb") as PackedScene).instantiate()
+	rig.rotation.y = PI
+	rig.scale = Vector3.ONE * 1.2
+	model.add_child(rig)
+	_mat = world.make_material("res://shaders/enemy.gdshader")
+	for n in _all(rig):
 		if n is MeshInstance3D:
-			var mi: MeshInstance3D = n
-			if first:
-				var src := mi.mesh.surface_get_material(0) as BaseMaterial3D
-				if src and src.albedo_texture:
-					mat.set_shader_parameter("albedo_tex", src.albedo_texture)
-			mi.material_override = mat
-			box = mi.get_aabb() if first else box.merge(mi.get_aabb())
-			first = false
-			if String(mi.name).begins_with("slot_"):
-				slots[String(mi.name).substr(5)] = mi
-	var k := HEIGHT / box.size.y
-	model.scale = Vector3(k, k, k)
-	model.position.y = -box.position.y * k
-	anim = _all(model).filter(func(n): return n is AnimationPlayer)[0]
-	for c in ["gs_idle2b", "walk", "run", "sprint"]:
+			n.material_override = _mat
+	anim = _all(rig).filter(func(n): return n is AnimationPlayer)[0]
+	for c in ["idle", "walk", "run", "charge"]:
 		anim.get_animation(c).loop_mode = Animation.LOOP_LINEAR
-	_attach_sword(world, skeleton)
-	_play("gs_idle2b")
-
-
-func _attach_sword(world: World, skeleton: Skeleton3D) -> void:
-	var hand := BoneAttachment3D.new()
-	hand.bone_name = "hdR"
-	skeleton.add_child(hand)
-	var sword: Node3D = (load("res://assets/weapons/emberfall.glb") as PackedScene).instantiate()
-	var steel := world.make_material("res://shaders/toon.gdshader")
-	steel.set_shader_parameter("albedo_tex", load("res://assets/weapons/emberfall_albedo.png"))
-	var crack := StandardMaterial3D.new()
-	crack.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	crack.albedo_texture = load("res://assets/weapons/emberfall_crack.png")
-	crack.albedo_color = Color(1.0, 0.63, 0.38)
-	crack.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	crack.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	for n in _all(sword):
-		if n is MeshInstance3D:
-			n.material_override = crack if String(n.name).ends_with("crack") else steel
-	# grip from the first build: the blade's axis and edge, given in the hand bone's space
-	var ax := Vector3(0.0972, -0.4103, -0.9067).normalized()
-	var ed := Vector3(0.0232, -0.9099, 0.4142)
-	ed = (ed - ax * ed.dot(ax)).normalized()
-	var b := Basis(ed, ax, ed.cross(ax))
-	sword.transform = Transform3D(b, Vector3(0, -0.08, 0) - b * Vector3(0, -0.45, 0))
-	hand.add_child(sword)
+	_play("idle")
 
 
 static func _all(n: Node) -> Array:
@@ -117,7 +79,6 @@ static func _all(n: Node) -> Array:
 	for c in n.get_children():
 		out.append_array(_all(c))
 	return out
-
 
 
 func flat() -> Vector2:
@@ -155,10 +116,10 @@ func take_hit(dmg: float, dir: Vector2) -> void:
 		hp = 0.0
 		alive = false
 		_enter("dead")
-		_start_clip("death", 0, 1.0)
+		_start_clip("hurt", 0, 0.5)
 	else:
 		_enter("hurt")
-		_start_clip("hit_chest", 0, 1.0)
+		_start_clip("hurt", 0, 1.0)
 
 
 func revive(pos: Vector3) -> void:
@@ -225,8 +186,7 @@ func _begin(action: String) -> bool:
 				combo = 0
 			_aim()
 			_enter("attack")
-			var c: Array = COMBO[combo]
-			_start_clip(c[0], c[1], SWING_SPEED)
+			_start_clip(COMBO[combo][0], 0, 1.0)
 			return true
 		"dash":
 			if _dash_cool > 0.0 or energy < 10.0:
@@ -238,20 +198,26 @@ func _begin(action: String) -> bool:
 			_iframes = maxf(_iframes, 0.34)
 			_dash_cool = 0.55
 			_enter("dash")
-			_start_clip("slide", 30, 1.6)
+			_start_clip("run", 0, 2.2)
 			return true
 		"launch":
 			_aim()
 			_enter("launch")
-			_start_clip("ss_kick", 8, 1.5)
+			_start_clip("launch", 0, 1.4)
+			return true
+		"charge":
+			if energy < 30.0:
+				return false
+			_enter("charge")
+			_play("charge", 1.0)
 			return true
 		"fire":
-			if energy < 25.0:
+			if energy < 12.0:
 				return false
-			energy -= 25.0
+			energy -= 12.0
 			_aim()
 			_enter("fire")
-			_start_clip("ss_slash5", 12, 1.9)
+			_start_clip("shoot", 0, 1.2)
 			return true
 		"ult":
 			if ult < 100.0:
@@ -259,7 +225,7 @@ func _begin(action: String) -> bool:
 			ult = 0.0
 			_iframes = maxf(_iframes, 1.3)
 			_enter("ult")
-			_start_clip("spin", 10, 1.3)
+			_start_clip("ult", 0, 1.7)
 			return true
 	return false
 
@@ -273,7 +239,7 @@ func _physics_process(delta: float) -> void:
 		_buffer = ""
 	_flash = maxf(0.0, _flash - delta * 5.0)
 	_mat.set_shader_parameter("flash", _flash * 0.8)
-	model.visible = alive and (_iframes <= 0.0 or state == "dash" or state == "ult" or int(_iframes * 20.0) % 2 == 0) or not alive
+	model.visible = alive and (_iframes <= 0.0 or state == "dash" or state == "ult" or state == "beam" or int(_iframes * 20.0) % 2 == 0) or not alive
 	if alive:
 		energy = minf(max_energy, energy + 7.0 * delta)
 	var want := Vector3.ZERO
@@ -285,19 +251,18 @@ func _physics_process(delta: float) -> void:
 				_buffer = ""
 		"attack":
 			var c: Array = COMBO[combo]
-			var ft: float = c[1] + _t * 60.0 * SWING_SPEED            # frame of the clip now showing
-			if ft < c[3]:
-				want = _forward() * (2.2 if combo < 3 else 3.2)   # step into the stroke
-			if not _hit_done and ft >= c[3]:
+			if _t < c[2]:
+				want = _forward() * (2.4 if combo < 3 else 3.4)   # step into the stroke
+			if not _hit_done and _t >= c[2]:
 				_hit_done = true
-				game.slash(global_position, _facing, c[5], c[6])
-				game.hit_arc(global_position, _facing, c[5], c[6], c[4], c[7])
-			if _hit_done and ft >= c[3] + 9.0 and _buffer != "":
+				game.slash(global_position, _facing, c[4], c[5])
+				game.hit_arc(global_position, _facing, c[4], c[5], c[3], c[6])
+			if _hit_done and _t >= c[2] + 0.1 and _buffer != "":
 				var b := _buffer
 				_buffer = ""
 				if not _begin(b):
 					_enter("move")
-			elif ft >= c[2] or (_hit_done and ft >= c[3] + 26.0 and move_dir.length() > 0.5):
+			elif _t >= c[1] + (0.12 if combo == 3 else 0.2):
 				combo = 0
 				_enter("move")
 		"dash":
@@ -314,10 +279,31 @@ func _physics_process(delta: float) -> void:
 			if _t > 0.5:
 				_enter("move")
 		"fire":
-			if not _hit_done and _t > 0.2:
+			if not _hit_done and _t > 0.12:
 				_hit_done = true
-				game.wave(global_position + _forward() * 0.8, _facing, 24.0)
-			if _t > 0.48:
+				game.wave(global_position + _forward() * 0.8, _facing, 14.0)
+			if _t > 0.36:
+				_enter("move")
+		"charge":                       # the fire button is held: gather, turn freely, let go to loose the Sunlance
+			want = move_dir * 1.2
+			_aim()
+			charge = clampf(_t / 0.45, 0.0, 1.0)
+			if not charging:
+				if charge >= 1.0 and energy >= 30.0:
+					energy -= 30.0
+					_enter("beam")
+					_start_clip("beam", 0, 1.0)
+				else:
+					if energy >= 12.0:
+						_begin("fire")
+					else:
+						_enter("move")
+				charge = 0.0
+		"beam":
+			if not _hit_done and _t > 0.07:
+				_hit_done = true
+				game.beam(global_position + _forward() * 0.8, _facing, 13.5, 1.7, 58.0)
+			if _t > 0.5:
 				_enter("move")
 		"ult":
 			want = move_dir * 2.4
@@ -348,8 +334,8 @@ func _physics_process(delta: float) -> void:
 			_facing = lerp_angle(_facing, atan2(-velocity.x, -velocity.z), 1.0 - exp(-14.0 * delta))
 			model.rotation.y = _facing
 		if v < 0.3:
-			_play("gs_idle2b", 0.75)
+			_play("idle", 1.0)
 		elif v < 3.6:
-			_play("walk", clampf(v / 1.9, 0.6, 1.5))
+			_play("walk", clampf(v / 2.6, 0.6, 1.5))
 		else:
-			_play("run", clampf(v / 5.2, 0.7, 1.3))
+			_play("run", clampf(v / 5.6, 0.7, 1.3))

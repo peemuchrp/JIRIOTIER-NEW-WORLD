@@ -101,6 +101,9 @@ func _input(e: InputEvent) -> void:
 					run_on = not run_on
 				elif b == "potion":
 					game.drink()
+				elif b == "fire":
+					game.player.charging = true
+					game.player.press("charge")
 				elif not b.begins_with("cam"):
 					game.player.press(b)
 				return
@@ -109,6 +112,8 @@ func _input(e: InputEvent) -> void:
 				_stick_id = e.index
 				_stick_origin = e.position
 		else:
+			if _held.get(e.index, "") == "fire":
+				game.player.charging = false
 			_held.erase(e.index)
 			_touches.erase(e.index)
 			if e.index == _stick_id:
@@ -223,6 +228,7 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([mc + dir * 6 * u, mc - dir * 3.5 * u + side * 3.5 * u, mc - dir * 3.5 * u - side * 3.5 * u]), PAPER)
 	_text(mr.position + Vector2(ms / 2 - 20 * u, 13 * u), "N", 11, PAPER, HORIZONTAL_ALIGNMENT_CENTER, 40 * u)
 
+	_text(mr.position + Vector2(0, ms + 58 * u), "%d fps" % Engine.get_frames_per_second(), 11, Color(PAPER, 0.7), HORIZONTAL_ALIGNMENT_RIGHT, ms)
 	# potions
 	var pc := Vector2(size.x - 190 * u, 44 * u)
 	draw_rect(Rect2(pc - Vector2(24, 24) * u, Vector2(48, 48) * u).grow(2 * u), GOLD)
@@ -237,6 +243,9 @@ func _draw() -> void:
 		_text(Vector2(size.x / 2 - bw / 2, 96 * u), "BRIARWARDEN", 16, PAPER, HORIZONTAL_ALIGNMENT_CENTER, bw)
 		_bar(Rect2(size.x / 2 - bw / 2, 104 * u, bw, 12 * u), game.boss.hp / game.boss.max_hp, Color(0.55, 0.85, 0.3))
 
+	if p.charge > 0.0:
+		var cs: Vector2 = main.to_screen(p.global_position + Vector3(0, 3.1, 0))
+		_bar(Rect2(cs.x - 24 * u, cs.y, 48 * u, 5 * u), p.charge, Color(1.0, 0.75, 0.3) if p.charge < 1.0 else Color(1.0, 0.97, 0.8))
 	if _toast_t > 0.0:
 		_text(Vector2(0, size.y * 0.3), _toast, 34, Color(GOLD, clampf(_toast_t, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	if not p.alive:
@@ -251,7 +260,7 @@ func _draw() -> void:
 			var on: bool = _held.values().has(b[0]) or (b[0] == "run" and run_on)
 			var ready := true
 			if b[0] == "ult": ready = p.ult >= 100.0
-			if b[0] == "fire": ready = p.energy >= 25.0
+			if b[0] == "fire": ready = p.energy >= 12.0
 			if b[0] == "dash": ready = p.energy >= 10.0
 			draw_circle(b[1], b[2] + 3 * u, Color(INK, 0.55))
 			draw_circle(b[1], b[2], Color(0.95, 0.72, 0.28, 0.75) if on else Color(0.16, 0.13, 0.16, 0.6))
@@ -261,6 +270,6 @@ func _draw() -> void:
 			draw_arc(_stick_origin, 70.0 * u, 0, TAU, 40, Color(PAPER, 0.35), 3.0 * u)
 			draw_circle(_stick_origin + stick * 70.0 * u, 26.0 * u, Color(PAPER, 0.5))
 	else:
-		var hint := "WASD move   J / click attack   K launch   L ember wave   Space dash   Q ultimate   F potion   Shift run   Z X turn   wheel zoom"
+		var hint := "WASD move   J / click attack   K launch   L ember bolt (hold: Sunlance)   Space dash   Q ultimate   F potion   Shift run   Z X turn   wheel zoom"
 		draw_rect(Rect2(size.x / 2 - 470 * u, size.y - 34 * u, 940 * u, 26 * u), Color(INK, 0.6))
 		_text(Vector2(size.x / 2 - 470 * u, size.y - 16 * u), hint, 13, PAPER, HORIZONTAL_ALIGNMENT_CENTER, 940 * u)

@@ -90,6 +90,60 @@ func hit_arc(origin: Vector3, yaw: float, reach: float, half_angle: float, power
 	return n
 
 
+## everything alive in a straight lane from origin. Returns how many were struck.
+func hit_line(origin: Vector3, yaw: float, length: float, width: float, power: float, kb: float) -> int:
+	var fwd := Vector2(-sin(yaw), -cos(yaw))
+	var o := Vector2(origin.x, origin.z)
+	var n := 0
+	for e in enemies:
+		if not is_instance_valid(e) or not e.alive:
+			continue
+		var d := e.flat() - o
+		var along := d.dot(fwd)
+		if along < -e.radius or along > length + e.radius or absf(d.dot(Vector2(-fwd.y, fwd.x))) > width / 2 + e.radius:
+			continue
+		var crit := randf() < 0.12
+		e.take_hit(power * attack_power() * randf_range(0.9, 1.1) * (1.6 if crit else 1.0), fwd, kb, false, crit)
+		n += 1
+	if n > 0:
+		freeze = maxf(freeze, 0.09)
+		player.gain(5.0 * n, 0.0)
+	return n
+
+
+## the Sunlance: a lane of ember light as long as a house, white at its heart, that thins away in a blink
+func beam(origin: Vector3, yaw: float, length: float, width: float, power: float) -> void:
+	hit_line(origin, yaw, length, width, power, 8.0)
+	shake = maxf(shake, 0.4)
+	toast.emit("SUNLANCE")
+	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
+	for layer in [[1.5, Color(1.0, 0.54, 0.16, 0.95), 0.42], [0.6, Color(1.0, 0.97, 0.88, 1.0), 0.34]]:
+		var box := BoxMesh.new()
+		box.size = Vector3(layer[0], layer[0] * 0.55, length)
+		var mi := MeshInstance3D.new()
+		mi.mesh = box
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = layer[1]
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		mi.position = origin + fwd * length / 2 + Vector3(0, 1.15, 0)
+		mi.rotation.y = yaw
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(mi, "scale", Vector3(0.02, 0.02, 1.0), layer[2]).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(m, "albedo_color:a", 0.0, layer[2])
+		tw.chain().tween_callback(mi.queue_free)
+	shock(origin, 2.6, Color(1.0, 0.94, 0.75, 0.9))
+	for i in range(1, 9):
+		var p := origin + fwd * i * 1.5
+		p.y = world.height(p.x, p.z) + 0.5
+		get_tree().create_timer(i * 0.02).timeout.connect(sparks.bind(p, Color(1.0, 0.6, 0.2), 6))
+	var end := origin + fwd * length
+	shock(Vector3(end.x, world.height(end.x, end.z), end.z), 2.2, Color(1.0, 0.82, 0.48, 0.9))
+
+
 func enemy_died(e: Enemy) -> void:
 	kills += 1
 	sparks(e.global_position + Vector3(0, e.def.h * 0.5, 0), e.def.spark, 22)
@@ -238,7 +292,7 @@ func spore(from: Vector3, to: Vector3, dmg: float) -> void:
 
 ## the hero's ember wave: a crescent that flies forward and cuts everything it passes once
 func wave(origin: Vector3, yaw: float, power: float) -> void:
-	var mi := _fx_mesh(_flat_ring(1.0, 1.6, -0.9, 0.9), Color(1.0, 0.62, 0.25, 0.95), 0.7)
+	var mi := _fx_mesh(_flat_ring(0.7, 1.05, -0.8, 0.8), Color(1.0, 0.62, 0.25, 0.95), 0.7)
 	mi.position = origin + Vector3(0, 1.0, 0)
 	mi.rotation.y = yaw
 	_waves.append({node = mi, dir = Vector3(-sin(yaw), 0, -cos(yaw)), t = 0.0, power = power, hit = []})
@@ -270,7 +324,7 @@ func _process(delta: float) -> void:
 		wv.node.position += wv.dir * 20.0 * delta
 		var o := Vector2(wv.node.position.x, wv.node.position.z)
 		for e in enemies:
-			if e.alive and not wv.hit.has(e) and e.flat().distance_to(o) < 1.7 + e.radius:
+			if e.alive and not wv.hit.has(e) and e.flat().distance_to(o) < 1.1 + e.radius:
 				wv.hit.append(e)
 				e.take_hit(wv.power * attack_power() * randf_range(0.9, 1.1), Vector2(wv.dir.x, wv.dir.z), 5.0)
 				freeze = maxf(freeze, 0.04)

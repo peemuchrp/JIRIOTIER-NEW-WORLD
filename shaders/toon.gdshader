@@ -22,13 +22,11 @@ void fragment() {
 	ALBEDO = vec3(0.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	EMISSION = texture(emission_tex, UV).rgb * emission_power * (0.8 + 0.2 * sin(TIME * 1.7 + wpos.x));
+	EMISSION = texture(emission_tex, UV).rgb * emission_power * (0.8 + 0.2 * sin(TIME * 1.7 + wpos.x)) + lamps(base, wpos);
 }
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		SPECULAR_LIGHT += day_light(base, normalize(wnrm), dot(NORMAL, LIGHT), step(0.5, ATTENUATION), wpos);
-	} else {
-		SPECULAR_LIGHT += lamp(base, LIGHT_COLOR, ATTENUATION);
 	}
 }

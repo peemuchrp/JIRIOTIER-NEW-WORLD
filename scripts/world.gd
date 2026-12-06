@@ -6,6 +6,7 @@ extends Node3D
 
 const SIZE := 256.0
 const CELL := 32.0
+const PLANT_CELL := 16.0      # trees, bushes and grass are drawn in cells this size, so little outside the view is drawn
 const TREES := ["01_Spire_Fir", "02_Young_Larch", "03_Field_Sapling", "04_High_Crown", "05_Hillside_Alder",
 	"06_Meadow_Oak", "07_Forked_Elm", "08_Tiered_Pine", "09_Round_Linden", "10_Slender_Poplar"]
 
@@ -23,6 +24,7 @@ var rng := RandomNumberGenerator.new()
 var _splat: Image
 var _cobble: Image
 var _mats: Array[ShaderMaterial] = []
+var _fires := []
 
 
 func _ready() -> void:
@@ -121,7 +123,7 @@ func _build_light() -> void:
 	sun.light_color = Color(1, 1, 1)
 	sun.light_energy = 1.0
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 130.0
 	sun.shadow_bias = 0.05
 	sun.shadow_normal_bias = 1.0
@@ -238,17 +240,31 @@ func _build_trees() -> void:
 		m.set_shader_parameter("atlas", load("res://assets/trees/%s.png" % name))
 		mats.append(m)
 	var buckets := {}
+	var shade := {}
 	for t in data.trees:      # [x, ground y, z, species, crown radius, autumn, palette, trunk height, size]
 		var sp := int(t[3])
 		var s: float = t[8] * 1.25
 		var kind := 1.0 if t[5] > 0.5 else (0.5 if int(t[6]) == 1 else 0.0)
 		var tint := Color(rng.randf_range(0.94, 1.05), rng.randf_range(0.96, 1.04), rng.randf_range(0.94, 1.04), kind)
-		var key := Vector3i(sp, int(t[0] / CELL), int(t[2] / CELL))
+		var key := Vector3i(sp, int(t[0] / PLANT_CELL), int(t[2] / PLANT_CELL))
 		if not buckets.has(key):
 			buckets[key] = []
 		buckets[key].append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(t[0], t[1] - 0.08, t[2])), tint])
+		# a tree's shadow is thrown by a plain ball where its crown is: a few dozen triangles instead of thousands
+		var r: float = t[4] * 1.1
+		var skey := Vector2i(int(t[0] / CELL), int(t[2] / CELL))
+		if not shade.has(skey):
+			shade[skey] = []
+		shade[skey].append([Transform3D(Basis().scaled(Vector3(r, r * 0.8, r)), Vector3(t[0], t[1] + t[7] + r * 0.5, t[2])), Color()])
 	for key in buckets:
-		_multimesh(meshes[key.x], buckets[key], mats[key.x])
+		_multimesh(meshes[key.x], buckets[key], mats[key.x], false)
+	var ball := SphereMesh.new()
+	ball.radius = 1.0
+	ball.height = 2.0
+	ball.radial_segments = 8
+	ball.rings = 4
+	for key in shade:
+		_multimesh(ball, shade[key], null).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
 func _build_bushes() -> void:
@@ -263,7 +279,7 @@ func _build_bushes() -> void:
 		var r: float = b[3]
 		var green := 1.0 if rng.randf() < 0.3 else 0.0
 		var tint := Color(rng.randf_range(0.94, 1.05), rng.randf_range(0.96, 1.04), rng.randf_range(0.94, 1.04), green)
-		var key := Vector2i(int(b[0] / CELL), int(b[2] / CELL))
+		var key := Vector2i(int(b[0] / PLANT_CELL), int(b[2] / PLANT_CELL))
 		if not buckets.has(key):
 			buckets[key] = []
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(r * 1.15, r * 0.9, r * 1.15))
@@ -289,7 +305,7 @@ func _scatter(buckets: Dictionary, mesh: Mesh, mat: Material) -> void:
 	for key in buckets:
 		var mmi := _multimesh(mesh, buckets[key], mat, false)
 		# the cards are moved in the shader, so give each cell a box that surely holds them
-		mmi.custom_aabb = AABB(Vector3(key.x * CELL, -3, key.y * CELL), Vector3(CELL, 20, CELL))
+		mmi.custom_aabb = AABB(Vector3(key.x * PLANT_CELL, -3, key.y * PLANT_CELL), Vector3(PLANT_CELL, 20, PLANT_CELL))
 
 
 ## plain turf: not path, sand, paving, cobbles, water or rock face
@@ -313,7 +329,7 @@ func _build_grass() -> void:
 			var y := height(px, pz)
 			if not open_ground(px, pz, y):
 				continue
-			var key := Vector2i(int(px / CELL), int(pz / CELL))
+			var key := Vector2i(int(px / PLANT_CELL), int(pz / PLANT_CELL))
 			if not buckets.has(key):
 				buckets[key] = []
 			var s := rng.randf_range(0.75, 1.25)
@@ -335,7 +351,7 @@ func _build_flowers() -> void:
 		var y := height(px, pz)
 		if not open_ground(px, pz, y):
 			continue
-		var key := Vector2i(int(px / CELL), int(pz / CELL))
+		var key := Vector2i(int(px / PLANT_CELL), int(pz / PLANT_CELL))
 		if not buckets.has(key):
 			buckets[key] = []
 		var kind := int(absf(patch.get_noise_2d(px * 0.3 - 77.0, pz * 0.3 + 31.0)) * 23.0) % palette.size()
@@ -347,13 +363,22 @@ func _build_flowers() -> void:
 # ---------------------------------------------------------------- fires and lanterns
 func _build_fires() -> void:
 	for f in data.fires:       # [x, y, z, r, g, b, power, radius]
-		var lamp := OmniLight3D.new()
-		lamp.light_color = Color(f[3], f[4], f[5])
-		lamp.light_energy = f[6]
-		lamp.omni_range = f[7]
-		lamp.omni_attenuation = 1.0
-		lamp.position = Vector3(f[0], height(f[0], f[2]) + f[1], f[2])
-		add_child(lamp)
+		_fires.append({pos = Vector3(f[0], height(f[0], f[2]) + f[1], f[2]), col = Vector3(f[3], f[4], f[5]) * f[6], rng = f[7]})
+
+
+## hand the four lamps nearest to a spot to every material (see lamps() in common.gdshaderinc)
+func update_lamps(focus: Vector3) -> void:
+	_fires.sort_custom(func(a, b): return a.pos.distance_squared_to(focus) < b.pos.distance_squared_to(focus))
+	var pos := PackedVector3Array()
+	var col := PackedVector3Array()
+	var rng_ := PackedFloat32Array()
+	for i in 4:
+		var f: Dictionary = _fires[i]
+		pos.append(f.pos); col.append(f.col); rng_.append(f.rng)
+	for m in _mats:
+		m.set_shader_parameter("lamp_pos", pos)
+		m.set_shader_parameter("lamp_col", col)
+		m.set_shader_parameter("lamp_rng", rng_)
 
 
 # ---------------------------------------------------------------- motes in the air
