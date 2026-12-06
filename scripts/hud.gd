@@ -23,7 +23,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title := Label.new()
 	_title = title
-	title.text = "JIRIOTIER : NEW WORLD   ·   look test 0.1"
+	title.text = "JIRIOTIER : NEW WORLD   ·   look test 0.2"
 	title.position = Vector2(14, 10)
 	title.add_theme_color_override("font_color", Color(0.94, 0.91, 0.82))
 	title.add_theme_color_override("font_outline_color", Color(0.03, 0.06, 0.05))

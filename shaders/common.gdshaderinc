@@ -4,10 +4,10 @@ uniform sampler2D noise_tex : filter_linear, repeat_enable;
 vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
 
 // Colours in this project are picked as they should appear on screen (sRGB). Every surface has two versions of its
-// colour, in the sun and in the shade, and nothing in between: the shade is cooler and bluer, a cloud's shadow sits between.
+// colour, in the sun and in the shade, and nothing in between: the shade is deep and only a little cooler (late-afternoon light), a cloud's shadow sits between.
 vec3 sun_shade(vec3 base, float lit, float cloud) {
-	vec3 c = base * vec3(0.56, 0.64, 0.84);
-	if (lit > 0.5) c = cloud > 0.9 ? base * vec3(1.05, 1.02, 0.95) : base * vec3(0.84, 0.87, 0.93);
+	vec3 c = base * vec3(0.42, 0.45, 0.50);
+	if (lit > 0.5) c = cloud > 0.9 ? base * vec3(1.04, 1.0, 0.94) : base * vec3(0.80, 0.80, 0.82);
 	return srgb(c);
 }
 
@@ -28,9 +28,9 @@ vec3 ground_color(vec3 wp) {
 	float a = texture(noise_tex, wp.xz * 0.011).r;
 	float b = texture(noise_tex, wp.xz * 0.047 + 0.5).r;
 	float t = a * 0.72 + b * 0.28;
-	vec3 c = vec3(0.36, 0.57, 0.36);
-	if (t > 0.37) c = vec3(0.44, 0.64, 0.37);
-	if (t > 0.61) c = vec3(0.53, 0.70, 0.38);
-	if (t > 0.72) c = vec3(0.66, 0.75, 0.42);
+	vec3 c = vec3(0.47, 0.57, 0.22);
+	if (t > 0.37) c = vec3(0.55, 0.61, 0.23);
+	if (t > 0.58) c = vec3(0.63, 0.66, 0.24);
+	if (t > 0.70) c = vec3(0.72, 0.68, 0.26);
 	return c;
 }

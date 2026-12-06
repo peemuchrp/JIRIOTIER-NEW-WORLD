@@ -32,7 +32,7 @@ void fragment() {
 	a = max(a, step(abs(x - 0.80 + y * 0.12), 0.12 * (1.0 - y / 0.62)));
 	if (a < 0.5) discard;
 	vec3 c = ground_color(root);
-	base = y > 0.5 ? c * 1.13 + 0.03 : (y > 0.18 ? c * 1.02 : c * 0.84);
+	base = y > 0.5 ? c * 1.12 + vec3(0.04, 0.03, 0.0) : (y > 0.18 ? c * 1.02 : c * 0.8);
 	ALBEDO = vec3(0.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

@@ -15,7 +15,7 @@ void fragment() {
 	vec3 c = ground_color(wpos);
 	// worn path: two tones of dirt, ragged edge
 	float path = COLOR.r + (d - 0.5) * 0.35;
-	vec3 dirt = d > 0.6 ? vec3(0.74, 0.62, 0.45) : (d > 0.36 ? vec3(0.68, 0.56, 0.41) : vec3(0.60, 0.49, 0.37));
+	vec3 dirt = d > 0.6 ? vec3(1.0, 0.76, 0.36) : (d > 0.36 ? vec3(0.93, 0.66, 0.32) : vec3(0.84, 0.58, 0.29));
 	if (path > 0.5) c = dirt;
 	// stone floor of the ruin
 	float paved = COLOR.g + (d - 0.5) * 0.5;
@@ -25,13 +25,13 @@ void fragment() {
 		g.x += floor(g.y) * 0.5;
 		vec2 f = fract(g);
 		float h = fract(sin(dot(floor(g), vec2(12.99, 78.23))) * 43758.5);
-		c = h > 0.66 ? vec3(0.70, 0.70, 0.64) : (h > 0.33 ? vec3(0.64, 0.65, 0.61) : vec3(0.58, 0.61, 0.60));
-		if (h > 0.9) c = vec3(0.52, 0.62, 0.42);                         // a mossy one now and then
-		if (min(f.x, f.y) < 0.06 || max(f.x, f.y) > 0.97) c = vec3(0.42, 0.46, 0.46);
+		c = h > 0.66 ? vec3(0.79, 0.68, 0.53) : (h > 0.33 ? vec3(0.72, 0.60, 0.46) : vec3(0.66, 0.52, 0.38));
+		if (h > 0.9) c = vec3(0.58, 0.60, 0.34);                         // a mossy one now and then
+		if (min(f.x, f.y) < 0.06 || max(f.x, f.y) > 0.97) c = vec3(0.47, 0.36, 0.27);
 	}
 	// rock where it is steep
 	float steep = 1.0 - wnrm.y + (d - 0.5) * 0.08;
-	if (steep > 0.2) c = d > 0.5 ? vec3(0.52, 0.53, 0.55) : vec3(0.44, 0.46, 0.50);
+	if (steep > 0.2) c = d > 0.5 ? vec3(0.62, 0.56, 0.50) : vec3(0.52, 0.47, 0.44);
 	// shore: wet sand, then the bed under water
 	float hh = wpos.y - water_level + (d - 0.5) * 0.16;
 	if (hh < 0.22) c = vec3(0.80, 0.73, 0.52);

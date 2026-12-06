@@ -2,9 +2,9 @@ extends Control
 ## The frame around the game: renders the 3D world small and shows it enlarged with hard pixels, moves the camera in whole
 ## texels (the leftover fraction slides the picture instead, so scrolling stays smooth), and reads keys, mouse and touch.
 
-const TARGET_HEIGHT := 300.0      # the picture is about this many texels tall, whatever the window
-const PITCH := deg_to_rad(38.0)
-const ZOOM_MIN := 8.0
+const TARGET_HEIGHT := 240.0      # the picture is about this many texels tall, whatever the window
+const PITCH := deg_to_rad(39.0)
+const ZOOM_MIN := 6.5
 const ZOOM_MAX := 22.0
 
 var container: SubViewportContainer
@@ -16,8 +16,8 @@ var hud: Hud
 
 var px := 4                        # screen pixels per texel
 var yaw := deg_to_rad(20.0)
-var zoom := 13.0                   # metres of world from the top of the picture to the bottom
-var _zoom_now := 13.0
+var zoom := 10.5                   # metres of world from the top of the picture to the bottom
+var _zoom_now := 10.5
 var _focus := Vector3.ZERO
 var _shot := ""
 var _shot_frames := 0
