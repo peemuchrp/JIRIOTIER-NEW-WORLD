@@ -8,7 +8,7 @@ extends Node3D
 
 const STRIP := 64                 # tufts in one mesh; the field is this mesh drawn many times
 const STRIPS := 4096              # room for 262 144 tufts: the widest view at the flattest tilt, at any heading
-const STEPS := [0.46, 0.36, 0.3]  # lattice spacing by quality, as in the prototype
+const BANDS := 12
 
 var quality := 2                  # 2 is the prototype's default; lower thins the field for slow devices
 var mat: ShaderMaterial
@@ -18,7 +18,7 @@ var count := 0                    # tufts laid out this frame (in view or not)
 
 var _info := {}
 var _sheet: Image
-var _tufts := {}                  # "6x4" -> ImageTexture, made when a zoom first asks for it
+var _tufts := {}                  # "6x4" -> [ImageTexture, how tall each of its four tufts is], made when a zoom first asks for it
 var _size := Vector2i.ZERO
 var _h_lo := 0.0
 var _h_hi := 0.0
@@ -78,12 +78,22 @@ func build(world: World) -> void:
 
 
 ## the tuft picture for this pixel scale, as the prototype painted it: one picture pixel is one texel
-func _tuft_tex(gw: int, gh: int) -> ImageTexture:
+func _tuft_tex(gw: int, gh: int):
 	var key := "%dx%d" % [gw, gh]
 	if not _tufts.has(key):
 		if not _info.tufts.has(key):
 			return null
-		_tufts[key] = ImageTexture.create_from_image(_sheet.get_region(Rect2i(0, int(_info.tufts[key]), gw * 4, gh)))
+		var img := _sheet.get_region(Rect2i(0, int(_info.tufts[key]), gw * 4, gh))
+		# the short tufts fill only the lower part of their picture: their cards are cut to it, so fewer empty pixels are drawn
+		var top := Vector4.ZERO
+		for v in 4:
+			var rows := 0
+			for y in gh:
+				for x in gw:
+					if img.get_pixel(v * gw + x, y).a > 0.5:
+						rows = maxi(rows, gh - y)
+			top[v] = float(rows) / gh
+		_tufts[key] = [ImageTexture.create_from_image(img), top]
 	return _tufts[key]
 
 
@@ -97,10 +107,11 @@ func update(_dt: float, time: float) -> void:
 	var gw := maxi(4, 2 * roundi(float(_info.mw) * ppm / 2.0))
 	var gh := maxi(3, roundi(float(_info.mh) * ppm))
 	if Vector2i(gw, gh) != _size:
-		var tex := _tuft_tex(gw, gh)
+		var tex = _tuft_tex(gw, gh)
 		if tex != null:
 			_size = Vector2i(gw, gh)
-			mat.set_shader_parameter("tuft_tex", tex)
+			mat.set_shader_parameter("tuft_tex", tex[0])
+			mat.set_shader_parameter("tuft_top", tex[1])
 	var tw := _size.x * texel
 	var th := _size.y * texel
 
@@ -122,20 +133,51 @@ func update(_dt: float, time: float) -> void:
 	var r := Vector2(cos(yaw), -sin(yaw))
 	var mid := Vector2(c.x, c.z) + f * (d_near + d_far) * 0.5
 	var hd := (d_far - d_near) * 0.5
-	var ext := Vector2(absf(r.x) * hw + absf(f.x) * hd, absf(r.y) * hw + absf(f.y) * hd)
-	var step: float = STEPS[clampi(quality, 0, 2)]
-	var lim := floorf(World.SIZE / step)
-	var lo := ((mid - ext) / step).floor().clamp(Vector2.ZERO, Vector2(lim, lim))
-	var hi := ((mid + ext) / step).floor().clamp(Vector2.ZERO, Vector2(lim, lim))
-	var n := hi - lo + Vector2.ONE
-	short = n.x * n.y > STRIPS * STRIP
-	while n.x * n.y > STRIPS * STRIP:
-		lo += (n * 0.01).ceil(); n -= (n * 0.02).ceil()
-	count = int(n.x * n.y)
-	mm.visible_instance_count = ceili(n.x * n.y / STRIP)
+	var step: float = _info.step[clampi(quality, 0, 2)]      # lattice spacing: 0.3 m, wider on the lower qualities
+	# that ground is a rectangle lying at the camera's heading; the lattice lies with the world. The rectangle is cut into
+	# twelve bands of lattice rows and each band gets the cells from its own left end to its own right end, so that at a
+	# slant few cards fall outside the view (one box around it all would need twice the cards)
+	var lim := int(World.SIZE / step)
+	var q: Array[Vector2] = [mid - r * hw - f * hd, mid + r * hw - f * hd, mid + r * hw + f * hd, mid - r * hw + f * hd]
+	var z_lo := clampi(floori(minf(minf(q[0].y, q[1].y), minf(q[2].y, q[3].y)) / step), 0, lim)
+	var z_hi := clampi(floori(maxf(maxf(q[0].y, q[1].y), maxf(q[2].y, q[3].y)) / step), 0, lim)
+	var per := ceili((z_hi - z_lo + 1) / float(BANDS))
+	var bands := PackedVector4Array()
+	var total := 0
+	for i in BANDS:
+		var r0 := z_lo + i * per
+		var rows := clampi(z_hi - r0 + 1, 0, per)
+		var za := r0 * step
+		var zb := (r0 + rows) * step
+		var xa := 1e9
+		var xb := -1e9
+		for k in 4:      # the rectangle's edges, cut to this band
+			var p0 := q[k]
+			var p1 := q[(k + 1) % 4]
+			var dz := p1.y - p0.y
+			var t0 := 0.0
+			var t1 := 1.0
+			if absf(dz) < 1e-6:
+				if p0.y < za or p0.y > zb: continue
+			else:
+				t0 = clampf((za - p0.y) / dz, 0.0, 1.0)
+				t1 = clampf((zb - p0.y) / dz, 0.0, 1.0)
+				if t0 == t1: continue
+			var x0 := p0.x + (p1.x - p0.x) * t0
+			var x1 := p0.x + (p1.x - p0.x) * t1
+			xa = minf(xa, minf(x0, x1)); xb = maxf(xb, maxf(x0, x1))
+		var c0 := clampi(floori(xa / step), 0, lim)
+		var c1 := clampi(floori(xb / step), 0, lim)
+		if xa > xb or rows == 0:
+			rows = 0; c1 = c0
+		bands.append(Vector4(c0, c1 - c0 + 1, total, r0))
+		total += (c1 - c0 + 1) * rows
+	short = total > STRIPS * STRIP
+	count = mini(total, STRIPS * STRIP)
+	mm.visible_instance_count = ceili(count / float(STRIP))
 
-	mat.set_shader_parameter("win_org", lo)
-	mat.set_shader_parameter("win_n", n)
+	mat.set_shader_parameter("band", bands)
+	mat.set_shader_parameter("cards", float(count))
 	mat.set_shader_parameter("cell", step)
 	mat.set_shader_parameter("view_mid", c)
 	mat.set_shader_parameter("view_half", Vector2(sw + tw * 0.6, sh))
