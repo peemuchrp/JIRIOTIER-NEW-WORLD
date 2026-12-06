@@ -30,7 +30,7 @@ void fragment() {
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		SPECULAR_LIGHT += sun_shade(base, step(-2.0, dot(NORMAL, LIGHT)) * step(0.5, ATTENUATION), cloud_light(wpos));
+		SPECULAR_LIGHT += day_light(base, vec3(0.0, 1.0, 0.0), 0.742, step(0.5, ATTENUATION), wpos);
 	} else {
 		SPECULAR_LIGHT += lamp(base, LIGHT_COLOR, ATTENUATION);
 	}

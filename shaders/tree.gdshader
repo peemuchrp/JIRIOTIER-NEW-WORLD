@@ -40,13 +40,13 @@ void light() {
 	if (leaf > 0.5) {
 		if (LIGHT_IS_DIRECTIONAL) {
 			float v = dot(normalize(vnrm), LIGHT) + (lum - 0.5) * 0.3;
-			vec3 g0 = vec3(0.25, 0.42, 0.40), g1 = vec3(0.33, 0.52, 0.40), g2 = vec3(0.46, 0.64, 0.34), g3 = vec3(0.62, 0.74, 0.32);
-			if (inst.a > 0.5) { g0 = vec3(0.46, 0.27, 0.27); g1 = vec3(0.64, 0.36, 0.25); g2 = vec3(0.84, 0.52, 0.26); g3 = vec3(0.95, 0.71, 0.36); }
+			vec3 g0 = vec3(0.20, 0.37, 0.40), g1 = vec3(0.27, 0.45, 0.43), g2 = vec3(0.36, 0.57, 0.48), g3 = vec3(0.50, 0.68, 0.48);
+			if (inst.a > 0.75) { g0 = vec3(0.46, 0.27, 0.27); g1 = vec3(0.64, 0.36, 0.25); g2 = vec3(0.84, 0.52, 0.26); g3 = vec3(0.95, 0.71, 0.36); }
+			else if (inst.a > 0.25) { g0 = vec3(0.17, 0.33, 0.33); g1 = vec3(0.23, 0.42, 0.34); g2 = vec3(0.33, 0.53, 0.33); g3 = vec3(0.47, 0.64, 0.33); }
 			vec3 c = lit > 0.5 ? (v > 0.5 ? g3 : (v > 0.08 ? g2 : (v > -0.3 ? g1 : g0))) : (v > 0.35 ? g1 : g0);
-			if (lit > 0.5 && cloud_light(wpos) < 0.9) c = v > 0.3 ? g2 : g1;
-			SPECULAR_LIGHT += srgb(c * inst.rgb);
+			SPECULAR_LIGHT += finish(c * inst.rgb, wpos);
 		}
 	} else {
-		if (LIGHT_IS_DIRECTIONAL) SPECULAR_LIGHT += sun_shade(base, step(0.0, dot(NORMAL, LIGHT)) * lit, cloud_light(wpos));
+		if (LIGHT_IS_DIRECTIONAL) SPECULAR_LIGHT += day_light(base * vec3(0.9, 0.8, 0.75), vec3(0.0, 0.3, 0.0), dot(NORMAL, LIGHT), lit, wpos);
 	}
 }

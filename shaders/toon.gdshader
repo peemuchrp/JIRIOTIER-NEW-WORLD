@@ -1,4 +1,4 @@
-// Stone, weapons and the hero: the texture, cut into sun and shade.
+// The hero, weapons and textured stone: the texture under the vale's banded light.
 shader_type spatial;
 #include "common.gdshaderinc"
 uniform sampler2D albedo_tex : filter_nearest;
@@ -7,10 +7,12 @@ uniform float emission_power = 0.0;
 uniform vec3 tint = vec3(1.0);
 uniform bool use_vertex_color = false;
 varying vec3 wpos;
+varying vec3 wnrm;
 varying vec3 base;
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnrm = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 }
 
 void fragment() {
@@ -25,7 +27,7 @@ void fragment() {
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		SPECULAR_LIGHT += sun_shade(base, step(0.08, dot(NORMAL, LIGHT)) * step(0.5, ATTENUATION), cloud_light(wpos));
+		SPECULAR_LIGHT += day_light(base, normalize(wnrm), dot(NORMAL, LIGHT), step(0.5, ATTENUATION), wpos);
 	} else {
 		SPECULAR_LIGHT += lamp(base, LIGHT_COLOR, ATTENUATION);
 	}

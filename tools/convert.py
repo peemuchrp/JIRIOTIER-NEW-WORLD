@@ -78,8 +78,8 @@ def ruin(name):
     shutil.copy(s if os.path.exists(s) else f'{SRC}/assets/ruins/07_Processional_Arch.png', f'{DST}/assets/ruins/{name}.png')
     if os.path.exists(f'{SRC}/assets/ruins/{name}_e.png'): shutil.copy(f'{SRC}/assets/ruins/{name}_e.png', f'{DST}/assets/ruins/{name}_e.png')
 
-def hero():
-    glb = base64.b64decode(json.load(open(f'{SRC}/assets/hero/mannequin.json'))['glb'])
+def hero(src='assets/hero/mannequin.json', out='neil'):
+    glb = base64.b64decode(json.load(open(f'{SRC}/{src}'))['glb'])
     jl = struct.unpack('<I', glb[12:16])[0]; g = json.loads(glb[20:20 + jl]); b0 = 20 + jl; bl = struct.unpack('<I', glb[b0:b0 + 4])[0]
     G = Glb(); G.bin = bytearray(glb[b0 + 8:b0 + 8 + bl]); G.views = g['bufferViews']; G.acc = g['accessors']
     C = json.load(open(f'{SRC}/assets/neilv/clips.json')); idx = {n['name']: i for i, n in enumerate(g['nodes'])}
@@ -96,7 +96,7 @@ def hero():
         S.append({'input': t, 'output': G.add(tr, 'VEC3'), 'interpolation': 'LINEAR'}); CH.append({'sampler': len(S) - 1, 'target': {'node': idx['hips'], 'path': 'translation'}})
         anims.append({'name': name, 'samplers': S, 'channels': CH})
     g['animations'] = anims; del g['buffers']
-    G.write(f'{DST}/assets/hero/neil.glb', g)
+    G.write(f'{DST}/assets/hero/{out}.glb', g)
 
 def sword():
     E = json.load(open(f'{SRC}/assets/neilv/emberfall.json')); G = Glb(); nodes = []; meshes = []
@@ -110,4 +110,4 @@ for d in ('trees', 'ruins', 'hero', 'weapons'): os.makedirs(f'{DST}/assets/{d}',
 for k, n in enumerate(TREE_NAMES): tree(n, k)
 for f in sorted(os.listdir(f'{SRC}/assets/ruins')):
     if f.endswith('.json'): ruin(f[:-5])
-hero(); sword(); print('ok')
+hero(); hero('assets/neilv/neil.json', 'neil_armoured'); sword(); print('ok')

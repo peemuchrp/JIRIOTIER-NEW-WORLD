@@ -4,7 +4,7 @@ render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, skip
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform vec3 line_color : source_color = vec3(0.13, 0.09, 0.07);
 uniform float threshold = 0.45;
-uniform float strength = 0.62;
+uniform float strength = 0.4;
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 0.0, 1.0);

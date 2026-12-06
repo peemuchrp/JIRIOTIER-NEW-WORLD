@@ -3,7 +3,7 @@ extends CharacterBody3D
 ## The hero: Neil's mannequin (outfit in separate slot_* meshes) with the greatsword in his right hand.
 ## For now he only walks and runs; main.gd feeds him a direction in world space.
 
-const HEIGHT := 1.8
+const HEIGHT := 2.4
 const WALK := 2.6
 const RUN := 5.6
 const SLOTS := ["hair", "scarf", "chest", "arms", "waist", "legs", "boots"]
@@ -28,9 +28,9 @@ func setup(world: World) -> void:
 	floor_snap_length = 0.5
 	floor_max_angle = deg_to_rad(50)
 
-	model = (load("res://assets/hero/neil.glb") as PackedScene).instantiate()
+	model = (load("res://assets/hero/neil_armoured.glb") as PackedScene).instantiate()
 	add_child(model)
-	var mat := world.make_material("res://shaders/toon.gdshader")
+	var mat := world.make_material("res://shaders/hero.gdshader")
 	var box := AABB()
 	var first := true
 	var skeleton: Skeleton3D
@@ -110,11 +110,8 @@ func _physics_process(delta: float) -> void:
 	velocity.y = velocity.y - 22.0 * delta if not is_on_floor() else -1.0
 	move_and_slide()
 	# stay inside the vale
-	var flat := Vector2(global_position.x, global_position.z)
-	if flat.length() > World.PLAY_RADIUS:
-		flat = flat.normalized() * World.PLAY_RADIUS
-		global_position.x = flat.x
-		global_position.z = flat.y
+	global_position.x = clampf(global_position.x, 2.0, World.SIZE - 2.0)
+	global_position.z = clampf(global_position.z, 2.0, World.SIZE - 2.0)
 	var v := Vector2(velocity.x, velocity.z).length()
 	if v > 0.3:
 		_facing = lerp_angle(_facing, atan2(-velocity.x, -velocity.z), 1.0 - exp(-14.0 * delta))

@@ -2,10 +2,10 @@ extends Control
 ## The frame around the game: renders the 3D world small and shows it enlarged with hard pixels, moves the camera in whole
 ## texels (the leftover fraction slides the picture instead, so scrolling stays smooth), and reads keys, mouse and touch.
 
-const TARGET_HEIGHT := 240.0      # the picture is about this many texels tall, whatever the window
-const PITCH := deg_to_rad(39.0)
-const ZOOM_MIN := 6.5
-const ZOOM_MAX := 22.0
+const TARGET_HEIGHT := 248.0      # the picture is about this many texels tall, whatever the window
+const PITCH := deg_to_rad(35.0)
+const ZOOM_MIN := 9.0
+const ZOOM_MAX := 40.0
 
 var container: SubViewportContainer
 var viewport: SubViewport
@@ -15,9 +15,9 @@ var camera: Camera3D
 var hud: Hud
 
 var px := 4                        # screen pixels per texel
-var yaw := deg_to_rad(20.0)
-var zoom := 10.5                   # metres of world from the top of the picture to the bottom
-var _zoom_now := 10.5
+var yaw := 0.0
+var zoom := 21.7                   # metres of world from the top of the picture to the bottom
+var _zoom_now := 21.7
 var _focus := Vector3.ZERO
 var _shot := ""
 var _shot_frames := 0
@@ -40,13 +40,13 @@ func _ready() -> void:
 	player = Player.new()
 	world.add_child(player)
 	player.setup(world)
-	player.position = Vector3(World.SPAWN.x, world.height(World.SPAWN.x, World.SPAWN.y) + 0.1, World.SPAWN.y)
+	player.position = Vector3(world.spawn.x, world.height(world.spawn.x, world.spawn.y) + 0.1, world.spawn.y)
 	_focus = player.position
 
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.near = 0.5
-	camera.far = 200.0
+	camera.far = 260.0
 	world.add_child(camera)
 	camera.make_current()
 	var quad := MeshInstance3D.new()
@@ -104,7 +104,7 @@ func _process(delta: float) -> void:
 	camera.size = _zoom_now * float(viewport.size.y) / (get_viewport_rect().size.y / px)
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	var texel := camera.size / float(viewport.size.y)
-	var pos := _focus + b.z * 80.0
+	var pos := _focus + b.z * 90.0
 	var lx := pos.dot(b.x) / texel
 	var ly := pos.dot(b.y) / texel
 	var sx := roundf(lx)

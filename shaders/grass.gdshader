@@ -31,8 +31,8 @@ void fragment() {
 	a = max(a, step(abs(x - 0.50 + y * 0.04 * (seed - 0.5)), 0.15 * (1.0 - y)));
 	a = max(a, step(abs(x - 0.80 + y * 0.12), 0.12 * (1.0 - y / 0.62)));
 	if (a < 0.5) discard;
-	vec3 c = ground_color(root);
-	base = y > 0.5 ? c * 1.12 + vec3(0.04, 0.03, 0.0) : (y > 0.18 ? c * 1.02 : c * 0.8);
+	vec3 c = meadow(root.xz, texture(splat_tex, root.xz * WORLD_INV));
+	base = y > 0.55 ? c * 1.10 : (y > 0.2 ? c * 1.0 : c * 0.80);
 	ALBEDO = vec3(0.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
@@ -40,7 +40,7 @@ void fragment() {
 
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
-		SPECULAR_LIGHT += sun_shade(base, step(-2.0, dot(NORMAL, LIGHT)) * step(0.5, ATTENUATION), cloud_light(wpos));
+		SPECULAR_LIGHT += day_light(base, vec3(0.0, 1.0, 0.0), 0.742, step(0.5, ATTENUATION), wpos);
 	} else {
 		SPECULAR_LIGHT += lamp(base, LIGHT_COLOR, ATTENUATION);
 	}
