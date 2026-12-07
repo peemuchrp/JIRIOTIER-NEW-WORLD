@@ -8,8 +8,9 @@ These steps turn it into something the game can carry. Run in this order, `<w>` 
 3. `python3 -I seg.py <w>/sculpt.npz <w>/seg_e 0.00005 3 100` - cuts the lump into pieces along its grooves (252 pieces)
 4. `python3 -I paint.py <w>/sculpt.npz <w>/seg_e.npz <w>/p3 rules.json` - a material for every piece: first guess from the three drawn views
    (`../ref/full_turnaround.jpg`), then the hand corrections in `rules.json` (a point on a view -> the piece under it -> material)
-5. `python3 lowpoly.py <w>/sculpt.npz <w>/p3_vc.npy <w>/seg_e.npz <out.glb> 24000` - smooth game model, colours on the points
+5. `python3 lowpoly.py <w>/sculpt.npz <w>/p4_vc.npy <w>/seg_e.npz <out.glb> 24000` - smooth game model: fringe trimmed so the face shows, colours baked into a 1024 picture wrapped round it
+   then `python3 ../pixel_look.py <out.glb> <picture.png>` draws it the way the target picture is drawn (big pixels, three tones, outline)
 6. `python3 ../cast.py <w>/sculpt.npz <w>/sculpt_vn.npy <w>/p3_vc.npy <w>/seg_e.npz <w> 96` - the same as a figure of cubes
 
 Results kept: `assets/hero_wip/hero_sculpt_low.glb` (24,000 triangles, 0.5 MB) and `assets/hero_wip/hero_cast_96.npz` (cube grid).
-Picture: `docs/hero_from_sculpt.png` (top: smooth, bottom: cubes).
+Pictures: `docs/hero_from_sculpt.png` (top: smooth, bottom: cubes), `docs/hero_pixel_look_v1.png` (top: the target, bottom: ours).

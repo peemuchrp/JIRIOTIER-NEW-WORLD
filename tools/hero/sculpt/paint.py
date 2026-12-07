@@ -79,6 +79,11 @@ if "face" in RULES:                                                       # the 
     lft = mk & (P[:, 0] >= -0.004); ref = f2[gi, gz]
     hair = lft & ((P[:, 1] < ref - 0.007) | ((ref > 8) & (P[:, 2] > 0.79))) | (mk & (P[:, 2] > 0.792)) | (mk & (P[:, 1] > 0.035) & (P[:, 2] > 0.735))
     vc[hair] = CLS.index("hair"); print("hair taken off the face piece", int(hair.sum()))
+if "eyes" in RULES:                                                       # both eyes open to view: the lock that hangs over one is painted as face below the brow line
+    zb, ex, ez, hw, hh = RULES["eyes"]; fp = seg_at(*RULES["face"]); front = (P[:, 1] < -0.04) & (VN[:, 1] < -0.2)
+    low = (L == fp) & (vc == CLS.index("hair")) & (P[:, 2] < zb) & (P[:, 1] < 0) & (np.abs(P[:, 0]) < 0.075); vc[low] = CLS.index("skin")
+    for sx in (-1, 1):
+        e = front & (((P[:, 0] - sx * ex) / hw) ** 2 + ((P[:, 2] - ez) / hh) ** 2 < 1) & np.isin(vc, [CLS.index("skin"), CLS.index("eye")]); vc[e] = CLS.index("eye"); print("eye", sx, int(e.sum()))
 np.save(OUT + "_vc.npy", vc.astype(np.int8))
 SHOW = {"hair": (236, 238, 240), "skin": (244, 196, 160), "red": (176, 40, 48), "dark": (48, 48, 58), "brown": (124, 82, 54), "steel": (170, 178, 190), "gold": (230, 190, 70), "eye": (110, 44, 36)}
 colv = np.array([SHOW[c] for c in CLS], float)[vc]
