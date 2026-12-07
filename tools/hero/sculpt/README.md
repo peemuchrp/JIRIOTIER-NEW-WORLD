@@ -1,0 +1,15 @@
+# Hero from the owner's sculpt
+
+The owner supplied a grey sculpt of the hero (one lump, 1.9 million triangles, no colours, no joints; not kept in the repo, 55 MB).
+These steps turn it into something the game can carry. Run in this order, `<w>` is any work folder:
+
+1. `python3 -I extract.py <sculpt.glb> <w>/sculpt.npz` - points and triangles, feet on the floor, height 1, front towards -Y
+2. `python3 -I <w>/lm.py`-style normals: `sculpt_vn.npy` (point normals, written by the landmark helper; any normal calculation will do)
+3. `python3 -I seg.py <w>/sculpt.npz <w>/seg_e 0.00005 3 100` - cuts the lump into pieces along its grooves (252 pieces)
+4. `python3 -I paint.py <w>/sculpt.npz <w>/seg_e.npz <w>/p3 rules.json` - a material for every piece: first guess from the three drawn views
+   (`../ref/full_turnaround.jpg`), then the hand corrections in `rules.json` (a point on a view -> the piece under it -> material)
+5. `python3 lowpoly.py <w>/sculpt.npz <w>/p3_vc.npy <w>/seg_e.npz <out.glb> 24000` - smooth game model, colours on the points
+6. `python3 ../cast.py <w>/sculpt.npz <w>/sculpt_vn.npy <w>/p3_vc.npy <w>/seg_e.npz <w> 96` - the same as a figure of cubes
+
+Results kept: `assets/hero_wip/hero_sculpt_low.glb` (24,000 triangles, 0.5 MB) and `assets/hero_wip/hero_cast_96.npz` (cube grid).
+Picture: `docs/hero_from_sculpt.png` (top: smooth, bottom: cubes).
