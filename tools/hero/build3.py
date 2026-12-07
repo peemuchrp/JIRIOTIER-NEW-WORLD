@@ -79,7 +79,7 @@ TORSO = [(0.305, 0.050, 0.046), (0.345, 0.100, 0.074), (0.380, 0.113, 0.078), (0
          (0.590, 0.124, 0.083), (0.622, 0.134, 0.075), (0.641, 0.114, 0.064), (0.660, 0.097, 0.053), (0.679, 0.062, 0.044), (0.705, 0.046, 0.042)]
 HIP, KNEE, ANK = (0.064, 0.0, 0.350), (0.078, -0.006, 0.226), (0.094, 0.002, 0.070)
 SHO, ELB, WRI, HAND = (0.128, 0.0, 0.612), (0.172, 0.004, 0.520), (0.236, -0.012, 0.422), (0.262, -0.022, 0.372)
-HC = V((0.0, -0.004, 0.787)); HR = 0.100                               # skull centre and radius: chin 0.687, face 0.205 wide
+HC = V((0.0, -0.004, 0.795)); HR = 0.102                               # skull centre and radius: chin 0.687, face 0.205 wide
 def torso_r(z):
     for a, b in zip(TORSO, TORSO[1:]):
         if a[0] <= z <= b[0]:
@@ -97,60 +97,62 @@ for s, sd in ((1, "L"), (-1, "R")):
     ball("hand" + sd, "skin", "base", mir(HAND, s), (0.030, 0.036, 0.052), 8, 6, True, 1, Matrix.Rotation(0.55 * s, 3, "Y"))
     ball("thumb" + sd, "skin", "base", mir((HAND[0] - 0.018, HAND[1] - 0.026, HAND[2] + 0.012), s), (0.012, 0.014, 0.026), 6, 4, True, 0, Matrix.Rotation(0.3 * s, 3, "Y"))
     ball("ear" + sd, "skin", "base", ((HR - 0.002) * s, 0.008, HC.z - 0.012), (0.012, 0.020, 0.026), 6, 4, True)
-    ey = HC.y - HR + 0.0105
-    box("lash" + sd, "ink", "base", (0.045 * s, ey - 0.0005, HC.z - 0.004), (0.042, 0.008, 0.010), Matrix.Rotation(-0.14 * s, 3, "Y"))
-    box("eye" + sd, "eye", "base", (0.045 * s, ey, HC.z - 0.021), (0.030, 0.008, 0.026))
-    box("eyeGlint" + sd, "hair", "base", (0.045 * s + 0.008, ey - 0.0015, HC.z - 0.015), (0.009, 0.008, 0.009))
-    box("brow" + sd, "hair2", "base", (0.045 * s, ey - 0.002, HC.z + 0.012), (0.040, 0.008, 0.006), Matrix.Rotation(-0.24 * s, 3, "Y"))
-ball("head", "skin", "base", HC, (HR, HR * 1.02, HR * 0.98), 14, 10, True, 1)
-ball("jaw", "skin", "base", HC + V((0, -0.012, -0.056)), (0.066, 0.070, 0.046), 10, 6, True, 1)
+    ey = HC.y - 0.0805
+    Rz = Matrix.Rotation(0.42 * s, 3, "Z")                                 # eyes follow the curve of the face
+    box("lash" + sd, "ink", "base", (0.050 * s, ey - 0.001, HC.z - 0.015), (0.050, 0.008, 0.010), Rz @ Matrix.Rotation(-0.10 * s, 3, "Y"))
+    box("eye" + sd, "eye", "base", (0.050 * s, ey, HC.z - 0.036), (0.040, 0.008, 0.034), Rz)
+    box("eyeGlint" + sd, "hair", "base", (0.050 * s + 0.010, ey - 0.003, HC.z - 0.027), (0.011, 0.008, 0.011), Rz)
+    box("brow" + sd, "hair2", "base", (0.050 * s, ey - 0.004, HC.z + 0.004), (0.046, 0.008, 0.006), Rz @ Matrix.Rotation(-0.26 * s, 3, "Y"))
+ball("head", "skin", "base", HC, (HR, HR * 1.02, HR * 1.0), 14, 10, True, 1)
+ball("jaw", "skin", "base", HC + V((0, -0.010, -0.062)), (0.072, 0.076, 0.048), 10, 6, True, 1)
+box("mouth", "leather2", "base", (0, HC.y - 0.083, HC.z - 0.078), (0.018, 0.006, 0.004))
 
-def sph(az, el, r):
+# ---- hair, from ref/head_views.jpg: one full mass (0.316 wide, 0.32 deep, top at 0.965) with locks breaking its outline
+HM = HC + V((0.0, 0.034, 0.046)); HS = V((0.140, 0.152, 0.124))
+def hs(az, el, k=1.0):
     a, e = math.radians(az), math.radians(el)
-    y = math.sin(a) * math.cos(e) * r
-    return V((math.cos(a) * math.cos(e) * r, y * (1.28 if y > 0 else 1.03), math.sin(e) * r))   # the hair runs well back behind the skull
-CROWN = HC + V((0.012, 0.036, 0.132))
-def lock(name, az, el, reach, w, m, swirl=14.0, th=0.45, root=None, mid_r=0.128, lift=0.0):
-    """a lock of hair: a flattened tube from the crown, over the skull, out to a pointed tip at (az, el, reach)"""
-    reach *= 0.90; mid_r *= 0.94                                          # hair is 0.316 wide and 0.32 deep on the sheet
-    tip = HC + sph(az, el, reach) + V((0, 0, lift))
-    mid = HC + sph(az - swirl, min(80.0, (el + 90) * 0.5 + 12), mid_r)
-    r0 = V(root) if root is not None else CROWN
-    N = 6; rings = []; prof = (0.55, 0.95, 1.0, 0.85, 0.55, 0.08)
+    return HM + V((math.cos(a) * math.cos(e) * HS.x, math.sin(a) * math.cos(e) * HS.y, math.sin(e) * HS.z)) * k
+bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=12, radius=1)
+bmesh.ops.scale(bm, vec=HS, verts=bm.verts); bmesh.ops.translate(bm, vec=HM, verts=bm.verts)
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if (v.co.y < HC.y - 0.030 and v.co.z < HC.z + 0.050) or v.co.z < HC.z - 0.070], context="VERTS")
+obj(bm, "hair_mass", "hair", "base", True, 1).visible_shadow = False
+def lock(name, pts, w, m, th=0.5):
+    """a lock: flattened tube through 3 points (quadratic curve), thick in the middle, pointed at the tip"""
+    r0, mid, tip = (V(p) for p in pts); N = 6; prof = (0.70, 1.0, 0.80, 0.52, 0.26, 0.02)
     bm = bmesh.new(); rows = []
     for i in range(N):
         t = i / (N - 1); p = r0 * (1 - t) ** 2 + mid * 2 * t * (1 - t) + tip * t * t
         d = (mid - r0) * 2 * (1 - t) + (tip - mid) * 2 * t
-        nrm = (p - HC).normalized(); side = d.cross(nrm)
+        nrm = (p - HM).normalized(); side = d.cross(nrm)
         if side.length < 1e-5: side = V((1, 0, 0))
         side.normalize(); nrm = side.cross(d).normalized()
         rows.append([bm.verts.new(p + (side * math.cos(k * math.tau / 6) + nrm * math.sin(k * math.tau / 6) * th) * w * prof[i]) for k in range(6)])
     for i in range(N - 1):
         for k in range(6): bm.faces.new((rows[i][k], rows[i][(k + 1) % 6], rows[i + 1][(k + 1) % 6], rows[i + 1][k]))
     bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1])
-    return obj(bm, name, m, "base", True, 1)
-
-bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=10, radius=1)      # scalp under the locks
-bmesh.ops.scale(bm, vec=(0.108, 0.128, 0.124), verts=bm.verts); bmesh.ops.translate(bm, vec=HC + V((0, 0.012, 0.014)), verts=bm.verts)
-bmesh.ops.delete(bm, geom=[v for v in bm.verts if (v.co.y < -0.012 and v.co.z < HC.z + 0.060) or v.co.z < HC.z - 0.050], context="VERTS")
-obj(bm, "hair_scalp", "hair2", "base", True, 1)
+    o = obj(bm, name, m, "base", True, 1); o.visible_shadow = False; return o
+def spike(name, az, el, out, w, m, sw=22.0, up=18.0, droop=0.0):
+    """a spike that lies on the hair mass and breaks out of it at (az, el), swept round the head by sw degrees"""
+    lock(name, (hs(az - sw, el + up, 0.90), hs(az - sw * 0.4, el + up * 0.4, 1.06), hs(az, el, 1.0 + out) + V((0, 0, droop))), w, m, th=0.42)
 n = 0
-for az, el, reach, w, m in (                                            # nape and sides: flick outward at the collar
-        (20, -38, 0.150, 0.046, "hair2"), (50, -34, 0.158, 0.050, "hair2"), (80, -30, 0.162, 0.052, "hair2"), (108, -32, 0.160, 0.050, "hair2"),
-        (138, -34, 0.156, 0.048, "hair2"), (165, -38, 0.150, 0.046, "hair2"), (-8, -44, 0.142, 0.040, "hair2"), (188, -44, 0.142, 0.040, "hair2")):
-    lock("hair_low%d" % n, az, el, reach, w, m, swirl=10); n += 1
-for az, el, reach, w, m in (                                            # the big swept spikes that make the silhouette
-        (-5, -4, 0.182, 0.056, "hair"), (22, 6, 0.196, 0.060, "hair"), (48, 0, 0.188, 0.058, "hair"), (76, 8, 0.196, 0.060, "hair"), (104, 2, 0.188, 0.058, "hair"),
-        (132, 8, 0.192, 0.058, "hair"), (160, 0, 0.184, 0.056, "hair"), (186, -6, 0.176, 0.052, "hair"), (-28, 10, 0.170, 0.050, "hair"), (208, 10, 0.170, 0.050, "hair")):
-    lock("hair_mid%d" % n, az, el, reach, w * 1.1, m, swirl=20, lift=0.016); n += 1
-for az, el, reach, w, m in ((10, 36, 0.196, 0.056, "hair"), (62, 40, 0.200, 0.058, "hair"), (118, 38, 0.198, 0.056, "hair"), (172, 34, 0.190, 0.054, "hair"),
-                            (-40, 34, 0.176, 0.052, "hair"), (224, 36, 0.178, 0.052, "hair"), (-95, 46, 0.170, 0.052, "hair")):
-    lock("hair_top%d" % n, az, el + 14, reach * 0.94, w, m, swirl=24, mid_r=0.150, lift=0.030, th=0.6); n += 1
-lock("hair_ahoge1", -70, 74, 0.225, 0.040, "hair", swirl=30, mid_r=0.165, lift=0.03); lock("hair_ahoge2", 100, 70, 0.215, 0.036, "hair", swirl=30, mid_r=0.165, lift=0.02)
-FR = HC + V((0, -0.030, 0.102))                                          # fringe grows from above the forehead
-for az, el, reach, w, m in ((-158, -2, 0.130, 0.044, "hair"), (-136, 18, 0.124, 0.040, "hair"), (-118, 24, 0.120, 0.034, "hair2"), (-93, 4, 0.126, 0.034, "hair"),
-                            (-70, 25, 0.120, 0.034, "hair2"), (-50, 18, 0.124, 0.040, "hair"), (-24, -4, 0.130, 0.044, "hair")):
-    lock("hair_fringe%d" % n, az, el, reach, w, m, swirl=0, root=FR, mid_r=0.124, th=0.38); n += 1
+for k in range(10):                                                    # lowest ring: jaw and nape, pointing down and out
+    az = -22 + k * 25 + random.uniform(-5, 5)
+    spike("hair_low%d" % n, az, -44 + random.uniform(-5, 5), 0.30, 0.044, "hair2", sw=10, up=34, droop=-0.040); n += 1
+for k in range(10):                                                    # ear level: the widest spikes
+    az = -34 + k * 28 + random.uniform(-6, 6)
+    spike("hair_mid%d" % n, az, -12 + random.uniform(-6, 6), 0.36, 0.050, "hair2" if k % 3 == 0 else "hair", sw=20, up=24, droop=-0.012); n += 1
+for k in range(9):                                                     # upper ring, swept round the crown
+    az = -70 + k * 40 + random.uniform(-8, 8)
+    spike("hair_up%d" % n, az, 24 + random.uniform(-6, 6), 0.32, 0.052, "hair", sw=34, up=24); n += 1
+for k in range(5):
+    spike("hair_top%d" % n, -60 + k * 72 + random.uniform(-10, 10), 56 + random.uniform(-5, 5), 0.28, 0.048, "hair", sw=46, up=18); n += 1
+spike("hair_ahoge1", 150, 74, 0.52, 0.034, "hair", sw=60, up=8); spike("hair_ahoge2", 120, 66, 0.40, 0.032, "hair", sw=50, up=10); spike("hair_ahoge3", 40, 70, 0.30, 0.030, "hair", sw=50, up=10)
+def face_pt(az, z, k=1.07):
+    a = math.radians(az); r = math.sqrt(max(1e-6, HR * HR - min(HR * 0.95, abs(z - HC.z)) ** 2))
+    return V((HC.x + math.cos(a) * r * k, HC.y + math.sin(a) * r * 1.02 * k, z))
+for az, tip_z, w, m in ((-172, HC.z - 0.085, 0.034, "hair2"), (-150, HC.z - 0.030, 0.036, "hair"), (-128, HC.z + 0.026, 0.032, "hair"), (-108, HC.z + 0.016, 0.026, "hair2"),
+                        (-92, HC.z - 0.040, 0.026, "hair"), (-74, HC.z + 0.016, 0.026, "hair2"), (-54, HC.z + 0.026, 0.032, "hair"), (-30, HC.z - 0.028, 0.036, "hair"), (-8, HC.z - 0.085, 0.034, "hair2")):
+    lock("hair_fringe%d" % n, (hs(az, 30, 0.96), face_pt(az, HC.z + 0.070, 1.16), face_pt(az + 6, tip_z, 1.08)), w, m, th=0.42); n += 1
 
 # ================================================================ stage 2: belt, cross straps, pouches, tabard, boots
 def band(name, m, col, z0, z1, grow, seg=14, th=0.010):
@@ -230,7 +232,7 @@ tail("scarf_tail", [((0.060, 0.070, 0.665), 0.024), ((0.078, 0.100, 0.600), 0.03
 tail("scarf_tail2", [((0.040, 0.078, 0.662), 0.020), ((0.048, 0.108, 0.592), 0.026), ((0.052, 0.122, 0.530), 0.022), ((0.054, 0.128, 0.480), 0.012)], "red2")
 
 # ================================================================ stage 5: pauldrons, chest plate
-for s, sd in ((1, "L"), (-1, "R")):
+for s, sd in ((1, "L"),):                                              # one pauldron only: the hero's left shoulder
     c = V((0.142 * s, 0.0, 0.628)); tilt = Matrix.Rotation(-0.42 * s, 3, "Y")
     ball("pauldron" + sd, "steel", "st5", c, (0.068, 0.068, 0.046), 10, 6, False, 0, tilt)
     ball("pauldronLow" + sd, "steel", "st5", c + V((0.022 * s, 0, -0.040)), (0.060, 0.062, 0.036), 10, 5, False, 0, Matrix.Rotation(-0.75 * s, 3, "Y"))
