@@ -201,6 +201,36 @@ def med(mask): return tuple(int(v) for v in np.median(A[mask], axis=0))
 hair_all = fig & ~skin & ((B >= R - 12) | ((R > 200) & (G > 200) & (B > 190)))
 C_HAIR = med(hair_all & (R > 222)); C_SHADE = med(hair_all & (R > 120) & (R < 200)); C_SKIN = med(skin & (R > 225)); C_LINE = med(hair_all & (R < 120))
 print("colours hair", C_HAIR, "shade", C_SHADE, "skin", C_SKIN, "line", C_LINE)
+hairpix = fig & hair_all
+cls = np.zeros((H, W, 3), np.uint8); cls[:] = C_HAIR; cls[hairpix & (R < 212)] = C_SHADE; cls[hairpix & (R < 135)] = C_LINE
+_, idx = ndi.distance_transform_edt(~hairpix, return_indices=True); cls = cls[idx[0], idx[1]]
+Image.fromarray(cls).save(OUT + "/hair_paint.png"); PAINT = bpy.data.images.load(OUT + "/hair_paint.png")
+hm = bpy.data.materials.new("hair_paint"); hm.use_nodes = True; _t = hm.node_tree.nodes.new("ShaderNodeTexImage"); _t.image = PAINT; _t.interpolation = "Closest"
+hm.node_tree.links.new(_t.outputs["Color"], hm.node_tree.nodes["Principled BSDF"].inputs["Base Color"]); hm.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1.0
+def paint(ob):
+    """give a hair piece the sheet's drawing: each face takes the view it faces most"""
+    me = ob.data; me.materials.clear(); me.materials.append(hm); uv = me.uv_layers.new(name="UVMap")
+    for p in me.polygons:
+        n = p.normal
+        for li in p.loop_indices:
+            x, y, z = me.vertices[me.loops[li].vertex_index].co
+            if abs(n.x) > 0.72: px, py = sx0 + (y - Y_FRONT) * Sh, topS + (1.0 - z) * Sh
+            elif n.z > 0.80: px, py = cxT + x * Sh, ty1 - (y - Y_FRONT) * Sh
+            elif n.y < 0: px, py = cxF + x * Sh, topF + (1.0 - z) * Sh
+            else: px, py = cxB - x * Sh, topB + (1.0 - z) * Sh
+            uv.data[li].uv = ((px + 0.5) / W, 1.0 - (py + 0.5) / H)
+    return ob
+def plate(name, mask, us, vs_, f, T):
+    """a blade cut to the sheet's outline: thick in the middle, thinning to nothing at the rim"""
+    m = mask[::2, ::2]; uu = us[::2]; vv = vs_[::2]; t = np.minimum(T, 0.75 * ndi.distance_transform_edt(m) * (uu[1] - uu[0]))
+    ix = -np.ones(m.shape + (2,), int); verts = []; faces = []
+    for i, j in np.argwhere(m):
+        for sgn in (0, 1): ix[i, j, sgn] = len(verts); verts.append(f(uu[j], vv[i], (t[i, j] if sgn else -t[i, j])))
+    for i in range(m.shape[0] - 1):
+        for j in range(m.shape[1] - 1):
+            if m[i, j] and m[i + 1, j] and m[i, j + 1] and m[i + 1, j + 1]:
+                for sgn in (0, 1): faces.append((ix[i, j, sgn], ix[i, j + 1, sgn], ix[i + 1, j + 1, sgn], ix[i + 1, j, sgn]))
+    return paint(add(name, verts, faces, hm))
 zr = list(np.arange(CHIN - 0.006, HEAD_TOP + 0.0001, 0.004))
 def ringverts(z, grow=0.0):
     hx, f, b = ring(min(z, HEAD_TOP - 0.0005)); out = []
@@ -221,7 +251,13 @@ for i in range(len(zc) - 1):
         j2 = (j + 1) % SEG
         if onr[i][j] and onr[i][j2]: fs.append((i * SEG + j, i * SEG + j2, (i + 1) * SEG + j2, (i + 1) * SEG + j))
 fs.append(tuple((len(zc) - 1) * SEG + j for j in range(SEG)))
-add("hair_cap", vs, fs, mat("hair", C_HAIR))
+paint(add("hair_cap", vs, fs, hm))
+T_Fh = grab(HF, rF, cxF + gx * Sh); T_Bh = grab(HB, rB, cxB + gx * Sh); T_Sh = grab(HS, rS, sx0 + (gy - Y_FRONT) * Sh); T_Th = grab(HT, np.round(ty1 - (gy - Y_FRONT) * Sh).astype(int), cxT + gx * Sh)
+zok = (gz >= 0.70)[:, None]
+plate("hair_plate_front", (T_Fh | skullF) & zok, gx, gz, lambda u, v, d: (u, YC - 0.012 + d, v), 0.020)
+plate("hair_plate_back", (T_Bh | skullF) & zok, gx, gz, lambda u, v, d: (-u, YC + 0.050 + d, v), 0.020)
+plate("hair_plate_side", (T_Sh | skullS) & zok, gy, gz, lambda u, v, d: (d, u, v), 0.018)
+plate("hair_skirt", T_Th | tt, gx, gy, lambda u, v, d: (u, v, 0.968 - 0.118 * (math.hypot(u, v - YC - 0.01) / 0.165) ** 2 + d), 0.014)
 for i, l in enumerate(LOCKS):
     P = centre(l); r = radius(l); vs = []; fs = []; NS = 6
     for k in range(len(TS) - 1):
@@ -233,7 +269,7 @@ for i, l in enumerate(LOCKS):
         for j in range(NS): j2 = (j + 1) % NS; fs.append((k * NS + j, k * NS + j2, (k + 1) * NS + j2, (k + 1) * NS + j))
     for j in range(NS): fs.append(((nr - 1) * NS + j, (nr - 1) * NS + (j + 1) % NS, tipi))
     fs.append(tuple(range(NS - 1, -1, -1)))
-    add("hair_%s_%02d" % (l["kind"], i), vs, fs, mat("hair_shade", C_SHADE) if l["shade"] else mat("hair", C_HAIR))
+    paint(add("hair_%s_%02d" % (l["kind"], i), vs, fs, hm))
 for s in (1, -1):
     c = np.array([s * (ring(0.775)[0] - 0.002), YC + 0.012, 0.772]); vs = []; fs = []
     for k, (t, rr) in enumerate(((-1, 0.3), (-0.6, 0.8), (0, 1), (0.6, 0.85), (1, 0.3))):
@@ -249,6 +285,7 @@ add("neck", vs, fs, mat("skin", C_SKIN))
 # face marks: one small tile per art pixel that is not skin, well inside the face
 CELL = 8.0 / Sh * (W / 2576.0); plain = (np.abs(A - np.array(C_SKIN)).sum(axis=2) < 60) | (np.abs(A - np.array(med(skin & (R < 240) & (R > 200)))).sum(axis=2) < 34)
 feat = WF & ~plain & (B < R - 14) & ndi.binary_erosion(ndi.binary_fill_holes(SF | (WF & (B < R - 14))), iterations=int(0.012 * Sh))
+feat |= (R > 215) & (G > 215) & ndi.binary_fill_holes(ndi.binary_closing(feat, iterations=int(0.005 * Sh))) & ndi.binary_dilation(feat, iterations=int(0.006 * Sh))
 cells = []; colsT = []
 for x in np.arange(-0.085, 0.0851, CELL):
     for z in np.arange(0.700, 0.84, CELL):
@@ -302,35 +339,35 @@ w.node_tree.nodes["Background"].inputs[0].default_value = (0.9, 0.94, 1.0, 1); w
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); sun.data.energy = 1.5; sun.data.use_shadow = False; sc.collection.objects.link(sun)
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); cam.data.type = "ORTHO"; cam.data.ortho_scale = SPAN; sc.collection.objects.link(cam); sc.camera = cam
 sc.render.resolution_x = sc.render.resolution_y = NPX * SS_
-obs = [o for o in bpy.data.objects if o.type == "MESH"]; real = {o.name: o.data.materials[0] for o in obs}; idm = {}; IDC = []; GRP = []; BASEC = []
-for i, o in enumerate(obs):
-    m = bpy.data.materials.new("id%d" % i); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+obs = [o for o in bpy.data.objects if o.type == "MESH"]; real = {o.name: o.data.materials[0] for o in obs}; idm = {}; flat = {}; IDC = []; GRP = []
+def emit(name, colour=None, image=None):
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
     e = nt.nodes.new("ShaderNodeEmission"); out = nt.nodes.new("ShaderNodeOutputMaterial"); nt.links.new(e.outputs[0], out.inputs[0])
-    ic = (20 + (i * 67) % 230, 20 + (i * 101) % 230, 20 + (i * 149) % 230); e.inputs[0].default_value = (*[(v / 255.0) ** 2.2 for v in ic], 1); idm[o.name] = m
-    IDC.append(ic); GRP.append(-1 if o.name.startswith("face") else -3 if o.name.startswith("fringe") else -2 if o.name in ("head", "neck") or o.name.startswith("ear") else i)
-    BASEC.append([255 * v ** (1 / 2.2) for v in real[o.name].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value[:3]])
-IDC = np.array(IDC, float); GRP = np.array(GRP); BASEC = np.array(BASEC, float)
-BGc = tuple(int(v) for v in bg)
+    if image is not None:
+        t = nt.nodes.new("ShaderNodeTexImage"); t.image = image; t.interpolation = "Closest"; nt.links.new(t.outputs["Color"], e.inputs[0])
+    else: e.inputs[0].default_value = colour
+    return m
+for i, o in enumerate(obs):
+    ic = (20 + (i * 67) % 230, 20 + (i * 101) % 230, 20 + (i * 149) % 230); idm[o.name] = emit("id%d" % i, (*[(v / 255.0) ** 2.2 for v in ic], 1)); IDC.append(ic)
+    rm = real[o.name]
+    if rm.name not in flat: flat[rm.name] = emit("flat_" + rm.name, image=PAINT) if rm is hm else emit("flat_" + rm.name, tuple(rm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value))
+    GRP.append(-1 if o.name.startswith("face") else -4 if o.name.startswith(("hair", "fringe")) else -2)
+IDC = np.array(IDC, float); GRP = np.array(GRP)
+BGc = tuple(int(v) for v in bg); sc.cycles.samples = 1; sc.cycles.filter_width = 0.01
 def shot(name, d, sun_d):
     d = Vector(d).normalized(); cam.location = Vector((0, 0.022, 0.83)) + d * 3; cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
-    sun.rotation_euler = Vector(sun_d).to_track_quat("Z", "Y").to_euler()
-    for o in obs: o.data.materials[0] = real[o.name]
-    sc.cycles.samples = 24; sc.render.filepath = OUT + "/h_" + name + ".png"; bpy.ops.render.render(write_still=True)
+    for o in obs: o.data.materials[0] = flat[real[o.name].name]
+    sc.render.filepath = OUT + "/h_" + name + ".png"; bpy.ops.render.render(write_still=True)
     for o in obs: o.data.materials[0] = idm[o.name]
-    sc.cycles.samples = 1; sc.render.filepath = OUT + "/h_" + name + "_id.png"; bpy.ops.render.render(write_still=True)
+    sc.render.filepath = OUT + "/h_" + name + "_id.png"; bpy.ops.render.render(write_still=True)
     for o in obs: o.data.materials[0] = real[o.name]
-    col = Image.open(OUT + "/h_" + name + ".png").convert("RGBA").resize((NPX, NPX), Image.BOX)
+    c = np.asarray(Image.open(OUT + "/h_" + name + ".png").convert("RGBA"))[SS_ // 2::SS_, SS_ // 2::SS_].astype(float)
     ids = np.asarray(Image.open(OUT + "/h_" + name + "_id.png").convert("RGBA"))[SS_ // 2::SS_, SS_ // 2::SS_].astype(float)
-    c = np.asarray(col).astype(float); al = (c[:, :, 3] > 120) & (ids[:, :, 3] > 120); rgb = c[:, :, :3]
-    oi = np.argmin(((ids[:, :, None, :3] - IDC[None, None, :, :]) ** 2).sum(axis=3), axis=2); q = np.zeros_like(rgb)
-    for k in np.unique(oi[al]):
-        mm = al & (oi == k); base = BASEC[k]; lum = rgb[mm].mean(axis=1) / max(1.0, base.mean())
-        thr = np.percentile(lum, 35) if mm.sum() > 40 and GRP[k] >= 0 else -1
-        q[mm] = np.where((lum >= thr)[:, None], base[None, :], (base * np.array([0.80, 0.85, 0.93]))[None, :])
-    g = GRP[oi]; edge = np.zeros_like(al)
-    edge[:, :-1] |= (g[:, :-1] != g[:, 1:]) & al[:, :-1] & al[:, 1:] & (g[:, :-1] != -1) & (g[:, 1:] != -1) & (np.minimum(g[:, :-1], g[:, 1:]) != -3)
-    edge[:-1, :] |= (g[:-1, :] != g[1:, :]) & al[:-1, :] & al[1:, :] & (g[:-1, :] != -1) & (g[1:, :] != -1) & (np.minimum(g[:-1, :], g[1:, :]) != -3)
-    q[edge] = q[edge] * 0.55 + np.array(C_LINE) * 0.45
+    al = (c[:, :, 3] > 120) & (ids[:, :, 3] > 120); q = c[:, :, :3].copy()
+    oi = np.argmin(((ids[:, :, None, :3] - IDC[None, None, :, :]) ** 2).sum(axis=3), axis=2); g = GRP[oi]; edge = np.zeros_like(al)
+    edge[:, :-1] |= (g[:, :-1] != g[:, 1:]) & al[:, :-1] & al[:, 1:] & (g[:, :-1] != -1) & (g[:, 1:] != -1)
+    edge[:-1, :] |= (g[:-1, :] != g[1:, :]) & al[:-1, :] & al[1:, :] & (g[:-1, :] != -1) & (g[1:, :] != -1)
+    q[edge & (g == -2)] = q[edge & (g == -2)] * 0.72
     outl = ndi.binary_dilation(al) & ~al; res = np.zeros((NPX, NPX, 3), np.uint8) + np.array(BGc, np.uint8); res[al] = np.clip(q[al], 0, 255).astype(np.uint8); res[outl] = C_LINE
     Image.fromarray(res).save(OUT + "/head_" + name + ".png")
     if name in CHK:
@@ -345,6 +382,7 @@ CHK = {"front": (WF, lambda h, v: (ri(topF + (1.0 - (0.83 + v)) * Sh), ri(cxF + 
        "side": (WS, lambda h, v: (ri(topS + (1.0 - (0.83 + v)) * Sh), ri(sx0 + (0.022 + h - Y_FRONT) * Sh), (0.83 + v) > 0.70)),
        "back": (WB, lambda h, v: (ri(topB + (1.0 - (0.83 + v)) * Sh), ri(cxB + h * Sh), (0.83 + v) > 0.70)),
        "top": (WT, lambda h, v: (ri(ty1 - (0.022 + v - Y_FRONT) * Sh), ri(cxT + h * Sh), np.ones_like(h, bool)))}
+CHKDEF = CHK
 shots = [shot("front", (0, -1, 0), (-0.45, -0.8, 0.9)), shot("side", (1, 0, 0), (0.8, -0.5, 0.9)), shot("back", (0, 1, 0), (0.5, 0.8, 0.9)), shot("top", (0, -0.001, 1), (-0.4, -0.6, 1)), shot("q", (-0.62, -0.78, 0.30), (-0.2, -0.8, 0.9))]
 UP = 5; ref = im.resize((int(W * UP * ART * Sh / 8 / (W / 2576.0) / 8 * 8 / (ART * Sh)), 1)) if False else im
 scale = UP / (ART * Sh); ref = im.resize((int(W * scale), int(H * scale)), Image.NEAREST)
