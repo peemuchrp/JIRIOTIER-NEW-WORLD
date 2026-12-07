@@ -7,7 +7,10 @@ so the new model gets joints with the same names and the game's moves work on it
             (the game already swings such chains); pouches and belt never follow an arm
   extras  - the greatsword and the gauntlet coal are taken over from the old hero file as they are
 
-Run: python3 rig.py <hero_low.glb> <hero_low_src.npz> <old assets/rigs/hero.glb> <out.glb> [check picture]"""
+Run: python3 rig.py <hero_low.glb> <hero_low_src.npz> <old assets/rigs/hero.glb> <out.glb> [check picture or -] [cubes tall]
+
+With a number of cubes the figure is cast into cubes first (that many to its height): every cube takes the colour most of the
+model's surface inside it has and follows one joint only, so cubes stay cubes when the hero moves."""
 import sys, json, struct
 import numpy as np
 from scipy import ndimage as ndi
@@ -142,6 +145,64 @@ GN = np.stack([SN[:, 0], SN[:, 2], -SN[:, 1]], 1)
 top = np.argsort(-Wt, 1)[:, :4]; tw = np.take_along_axis(Wt, top, 1); tw[tw < 0.02] = 0; tw /= tw.sum(1, keepdims=True)
 print("points with 1/2/3/4 joints:", [(np.count_nonzero(tw > 0, axis=1) == k).sum() for k in (1, 2, 3, 4)])
 
+# ------------------------------------------------------------------ the cube figure (optional)
+CUBES = int(sys.argv[6]) if len(sys.argv) > 6 else 0
+if CUBES:
+    import io
+    from PIL import Image
+    N = CUBES; tex = np.asarray(Image.open(io.BytesIO(PNG)).convert("RGB")).astype(np.float64); TS = tex.shape[0]; rng = np.random.default_rng(7)
+    A, Bv, Cv = P[IDX[:, 0]], P[IDX[:, 1]], P[IDX[:, 2]]; area = 0.5 * np.linalg.norm(np.cross(Bv - A, Cv - A), axis=1)
+    ns = np.maximum(1, np.round(area * N * N * 48)).astype(int); ti = np.repeat(np.arange(len(IDX)), ns)                       # about 48 samples for every cube face of surface
+    r1 = np.sqrt(rng.random(len(ti))); r2 = rng.random(len(ti)); bc = np.stack([1 - r1, r1 * (1 - r2), r1 * r2], 1)
+    Q = (bc[:, :, None] * P[IDX[ti]]).sum(1); uvq = (bc[:, :, None] * GUV[IDX[ti]]).sum(1)
+    col = tex[np.clip((uvq[:, 1] * TS).astype(int), 0, TS - 1), np.clip((uvq[:, 0] * TS).astype(int), 0, TS - 1)]
+    sbone = top[IDX[ti, bc.argmax(1)], 0]; tplate = plate[IDX].all(1)[ti]; tskin = (vc[IDX] == 1).any(1)[ti]
+    keep = ~(tskin & ~tplate & (np.abs(Q[:, 0]) < 0.080) & (Q[:, 2] > 0.698) & (Q[:, 2] < 0.802) & (Q[:, 1] < -0.03))          # behind the face plate lies the old face: not part of the cast
+    scls = vc[IDX[ti, bc.argmax(1)]]; snrm = SN[IDX[ti, bc.argmax(1)]]
+    Q, col, sbone, scls, snrm = Q[keep], col[keep], sbone[keep], scls[keep], snrm[keep]
+    GXc = int(np.ceil(np.abs(Q[:, 0]).max() * N)) + 2; GYc = int(np.ceil(np.abs(Q[:, 1]).max() * N)) + 2; GZc = int(np.ceil(Q[:, 2].max() * N)) + 2; shp = (2 * GXc, 2 * GYc, GZc)
+    ci = np.floor(Q * N).astype(int) + [GXc, GYc, 0]; ci[:, 2] = np.clip(ci[:, 2], 0, GZc - 1); flat = np.ravel_multi_index(ci.T, shp)
+    def most(flat, key):                                                   # for every cube: the commonest key among its samples, and which samples have it
+        u, inv, cnt = np.unique(flat.astype(np.int64) * 65536 + key, return_inverse=True, return_counts=True); cell = u // 65536
+        order = np.lexsort((cnt, cell)); last = np.r_[cell[order][1:] != cell[order][:-1], True]; win = order[last]
+        return cell[win], u[win] % 65536, np.isin(inv, win), cnt
+    qk = (col[:, 0].astype(int) // 16) * 256 + (col[:, 1].astype(int) // 16) * 16 + col[:, 2].astype(int) // 16
+    cells, _, isw, _ = most(flat, qk); tot = np.bincount(flat, minlength=np.prod(shp))
+    csum = np.stack([np.bincount(flat[isw], col[isw, k], np.prod(shp)) for k in range(3)], 1); cn = np.bincount(flat[isw], minlength=np.prod(shp))
+    ccol = np.zeros((np.prod(shp), 3)); ccol[cn > 0] = csum[cn > 0] / cn[cn > 0][:, None]
+    bcell, bkey, _, _ = most(flat, sbone); cbone = np.zeros(np.prod(shp), int); cbone[bcell] = bkey
+    occ = (tot >= 3).reshape(shp); solid = ndi.binary_fill_holes(occ)
+    idxn = ndi.distance_transform_edt(~occ, return_distances=False, return_indices=True); near = np.ravel_multi_index(idxn, shp)
+    ccol = ccol[near.ravel()].reshape(shp + (3,)); cbone = cbone[near.ravel()].reshape(shp)
+    kc, kk, _, _ = most(flat, scls); ccls = np.zeros(np.prod(shp), int); ccls[kc] = kk; ccls = ccls[near.ravel()].reshape(shp)
+    cnrm = np.stack([np.bincount(flat, snrm[:, k], np.prod(shp)) for k in range(3)], 1)[near.ravel()].reshape(shp + (3,))
+    # the eyes are set by hand, two cubes wide and two tall: a dark lid over a brown iris (a cast alone blurs them away)
+    i0 = int(round(0.0335 * N)) - 1; kt = int(np.floor(0.773 * N)); jmax = int(GYc - 0.03 * N)
+    for cols in ((GXc + i0, GXc + i0 + 1), (GXc - i0 - 2, GXc - i0 - 1)):
+        for i in cols:
+            for k, c in ((kt, (34, 18, 22)), (kt - 1, (168, 78, 40))):
+                for j in range(jmax):
+                    if not solid[i, j, k]: continue
+                    if ccls[i, j, k] == 0: solid[i, j, k] = False; continue          # a lock of hair in front of the eye: gone
+                    ccol[i, j, k] = c; break
+    pal, pidx = np.unique(np.round(ccol[solid]).astype(np.uint8), axis=0, return_inverse=True); PW = 128; PH = int(np.ceil(len(pal) / PW))
+    pimg = np.zeros((PH * PW, 3), np.uint8); pimg[:len(pal)] = pal; buf = io.BytesIO(); Image.fromarray(pimg.reshape(PH, PW, 3)).save(buf, "PNG"); PNG = buf.getvalue()
+    pgrid = np.zeros(shp, int); pgrid[solid] = pidx.ravel(); sp = np.pad(solid, 1); bp = np.pad(cbone, 1, constant_values=-1)
+    VP, VNn, VUV, VB, VI = [], [], [], [], []
+    for ax in range(3):
+        for sg in (1, -1):
+            nb = np.roll(sp, -sg, ax)[1:-1, 1:-1, 1:-1]; nbb = np.roll(bp, -sg, ax)[1:-1, 1:-1, 1:-1]
+            show = solid & (~nb | (nbb != cbone)); c = np.argwhere(show).astype(np.float64); u_, v_ = (ax + 1) % 3, (ax + 2) % 3
+            quad = np.repeat(c[:, None, :], 4, 1); quad[:, :, ax] += (1 if sg > 0 else 0)
+            offs = [(0, 0), (1, 0), (1, 1), (0, 1)] if sg > 0 else [(0, 0), (0, 1), (1, 1), (1, 0)]
+            for k, (a_, b_) in enumerate(offs): quad[:, k, u_] += a_; quad[:, k, v_] += b_
+            nn = np.zeros(3); nn[ax] = sg; base = sum(len(v) for v in VP); m_ = len(c)
+            VP.append(((quad - [GXc, GYc, 0]) / N).reshape(-1, 3)); VNn.append(np.repeat(unit(0.7 * unit(cnrm[show]) + 0.3 * nn), 4, 0))      # mostly the figure's own roundness, a little of the cube's face
+            pi = pgrid[show]; VUV.append(np.repeat(np.stack([(pi % PW + 0.5) / PW, (pi // PW + 0.5) / PH], 1), 4, 0)); VB.append(np.repeat(cbone[show], 4))
+            q0 = base + np.arange(m_) * 4; VI.append(np.stack([q0, q0 + 1, q0 + 2, q0, q0 + 2, q0 + 3], 1).reshape(-1, 3))
+    P = np.concatenate(VP); SN = np.concatenate(VNn); GN = np.stack([SN[:, 0], SN[:, 2], -SN[:, 1]], 1); GUV = np.concatenate(VUV); IDX = np.concatenate(VI)
+    top = np.zeros((len(P), 4), int); top[:, 0] = np.concatenate(VB); tw = np.zeros((len(P), 4)); tw[:, 0] = 1
+    print("cubes", N, "tall:", int(solid.sum()), "cubes,", len(IDX), "triangles,", len(pal), "colours")
 # ------------------------------------------------------------------ write the file (y up, front +z, as the game's rigs are)
 def gl(p): p = np.asarray(p, float); return np.stack([p[..., 0], p[..., 2], -p[..., 1]], -1) * S
 class Glb:
@@ -204,7 +265,7 @@ with open(OUT, "wb") as f:
 print("saved", OUT, len(js) + len(g.bin), "bytes")
 
 # ------------------------------------------------------------------ check picture: who follows whom, and a pose bent by hand
-if len(sys.argv) > 5:
+if len(sys.argv) > 5 and sys.argv[5] != "-" and not CUBES:
     from PIL import Image
     rng = np.random.default_rng(5); pal = rng.integers(60, 255, (len(SKIN), 3)).astype(float); colr = (Wt[:, :, None] * pal[None]).sum(1)
     def rot(ax, a):
