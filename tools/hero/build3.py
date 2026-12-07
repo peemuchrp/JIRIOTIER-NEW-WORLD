@@ -74,11 +74,12 @@ def face_to(n):
     return V((0, 0, 1)).rotation_difference(V(n).normalized()).to_matrix()
 
 # ================================================================ measurements (concept: 360 px tall, ground y=600)
-TORSO = [(0.345, 0.086, 0.068), (0.395, 0.120, 0.084), (0.465, 0.106, 0.073), (0.535, 0.118, 0.078), (0.615, 0.140, 0.088),
-         (0.672, 0.142, 0.082), (0.694, 0.132, 0.076), (0.708, 0.086, 0.060), (0.724, 0.047, 0.046), (0.752, 0.040, 0.040)]
-HIP, KNEE, ANK = (0.064, 0.0, 0.385), (0.080, -0.014, 0.215), (0.090, 0.004, 0.058)
-SHO, ELB, WRI, HAND = (0.150, 0.0, 0.662), (0.198, 0.010, 0.546), (0.224, -0.022, 0.438), (0.231, -0.032, 0.390)
-HC = V((0.0, -0.004, 0.800)); HR = 0.106                               # skull centre and radius
+# Values below come from measure.py run on ref/body_turnaround.jpg (front view = widths, side view = depths); see body.json
+TORSO = [(0.305, 0.050, 0.046), (0.345, 0.100, 0.074), (0.380, 0.113, 0.078), (0.415, 0.106, 0.077), (0.470, 0.091, 0.076), (0.510, 0.088, 0.080), (0.547, 0.100, 0.080),
+         (0.590, 0.124, 0.083), (0.622, 0.134, 0.075), (0.641, 0.114, 0.064), (0.660, 0.097, 0.053), (0.679, 0.062, 0.044), (0.705, 0.046, 0.042)]
+HIP, KNEE, ANK = (0.064, 0.0, 0.350), (0.078, -0.006, 0.226), (0.094, 0.002, 0.070)
+SHO, ELB, WRI, HAND = (0.128, 0.0, 0.612), (0.172, 0.004, 0.520), (0.236, -0.012, 0.422), (0.262, -0.022, 0.372)
+HC = V((0.0, -0.004, 0.787)); HR = 0.100                               # skull centre and radius: chin 0.687, face 0.205 wide
 def torso_r(z):
     for a, b in zip(TORSO, TORSO[1:]):
         if a[0] <= z <= b[0]:
@@ -88,26 +89,30 @@ def torso_r(z):
 # ================================================================ base: bodysuit, head, hair
 loft("torso", "suit", "base", [((0, 0, z), rx, ry) for z, rx, ry in TORSO], seg=12, smooth=True, sub=1)
 for s, sd in ((1, "L"), (-1, "R")):
-    loft("leg" + sd, "suit", "base", [(mir(HIP, s), 0.062, 0.066), (mir(lerp(HIP, KNEE, .5), s), 0.058, 0.060), (mir(KNEE, s), 0.048, 0.050),
-                                      (mir(lerp(KNEE, ANK, .35), s), 0.050, 0.053), (mir(lerp(KNEE, ANK, .75), s), 0.042, 0.044), (mir(ANK, s), 0.038, 0.040)], 10, smooth=True, sub=1)
-    ball("foot" + sd, "suit", "base", (0.094 * s, -0.036, 0.030), (0.044, 0.080, 0.031), 10, 6, True, 1, Matrix.Rotation(-0.18 * s, 3, "Z"))
-    loft("arm" + sd, "suit", "base", [(mir(lerp(SHO, ELB, -.12), s), 0.040, 0.040), (mir(SHO, s), 0.056, 0.056), (mir(lerp(SHO, ELB, .45), s), 0.049, 0.049), (mir(ELB, s), 0.040, 0.040),
-                                      (mir(lerp(ELB, WRI, .35), s), 0.043, 0.043), (mir(WRI, s), 0.032, 0.032), (mir(lerp(ELB, WRI, 1.1), s), 0.030, 0.030)], 10, smooth=True, sub=1)
-    ball("hand" + sd, "skin", "base", mir(HAND, s), (0.041, 0.046, 0.050), 8, 6, True, 1)
-    ball("ear" + sd, "skin", "base", (0.102 * s, 0.006, 0.790), (0.012, 0.020, 0.026), 6, 4, True)
-    box("lash" + sd, "ink", "base", (0.045 * s, -0.0965, 0.8040), (0.040, 0.008, 0.010), Matrix.Rotation(-0.14 * s, 3, "Y"))
-    box("eye" + sd, "eye", "base", (0.045 * s, -0.0960, 0.7880), (0.026, 0.008, 0.024))
-    box("eyeGlint" + sd, "hair", "base", (0.045 * s + 0.008, -0.0975, 0.7930), (0.008, 0.008, 0.008))
-    box("brow" + sd, "hair2", "base", (0.045 * s, -0.0985, 0.8200), (0.038, 0.008, 0.006), Matrix.Rotation(-0.22 * s, 3, "Y"))
+    loft("leg" + sd, "suit", "base", [((HIP[0] * s * 0.9, 0, HIP[2] + 0.055), 0.046, 0.052), (mir(HIP, s), 0.055, 0.060), (mir(lerp(HIP, KNEE, .4), s), 0.050, 0.054), (mir(lerp(HIP, KNEE, .75), s), 0.044, 0.048), (mir(KNEE, s), 0.039, 0.045),
+                                      (mir(lerp(KNEE, ANK, .25), s), 0.042, 0.045), (mir(lerp(KNEE, ANK, .5), s), 0.040, 0.041), (mir(lerp(KNEE, ANK, .8), s), 0.031, 0.034), (mir(ANK, s), 0.030, 0.033), ((ANK[0] * s, ANK[1], 0.030), 0.030, 0.034)], 10, smooth=True, sub=1)
+    ball("foot" + sd, "suit", "base", (0.100 * s, -0.036, 0.030), (0.046, 0.086, 0.034), 10, 6, True, 1, Matrix.Rotation(-0.22 * s, 3, "Z"))
+    loft("arm" + sd, "suit", "base", [(mir(lerp(SHO, ELB, -.18), s), 0.034, 0.036), (mir(SHO, s), 0.044, 0.046), (mir(lerp(SHO, ELB, .5), s), 0.038, 0.040), (mir(ELB, s), 0.031, 0.032),
+                                      (mir(lerp(ELB, WRI, .3), s), 0.033, 0.034), (mir(lerp(ELB, WRI, .75), s), 0.027, 0.028), (mir(WRI, s), 0.022, 0.023), (mir(lerp(ELB, WRI, 1.1), s), 0.021, 0.022)], 10, smooth=True, sub=1)
+    ball("hand" + sd, "skin", "base", mir(HAND, s), (0.030, 0.036, 0.052), 8, 6, True, 1, Matrix.Rotation(0.55 * s, 3, "Y"))
+    ball("thumb" + sd, "skin", "base", mir((HAND[0] - 0.018, HAND[1] - 0.026, HAND[2] + 0.012), s), (0.012, 0.014, 0.026), 6, 4, True, 0, Matrix.Rotation(0.3 * s, 3, "Y"))
+    ball("ear" + sd, "skin", "base", ((HR - 0.002) * s, 0.008, HC.z - 0.012), (0.012, 0.020, 0.026), 6, 4, True)
+    ey = HC.y - HR + 0.0105
+    box("lash" + sd, "ink", "base", (0.045 * s, ey - 0.0005, HC.z - 0.004), (0.042, 0.008, 0.010), Matrix.Rotation(-0.14 * s, 3, "Y"))
+    box("eye" + sd, "eye", "base", (0.045 * s, ey, HC.z - 0.021), (0.030, 0.008, 0.026))
+    box("eyeGlint" + sd, "hair", "base", (0.045 * s + 0.008, ey - 0.0015, HC.z - 0.015), (0.009, 0.008, 0.009))
+    box("brow" + sd, "hair2", "base", (0.045 * s, ey - 0.002, HC.z + 0.012), (0.040, 0.008, 0.006), Matrix.Rotation(-0.24 * s, 3, "Y"))
 ball("head", "skin", "base", HC, (HR, HR * 1.02, HR * 0.98), 14, 10, True, 1)
-ball("jaw", "skin", "base", HC + V((0, -0.012, -0.058)), (0.070, 0.074, 0.050), 10, 6, True, 1)
+ball("jaw", "skin", "base", HC + V((0, -0.012, -0.056)), (0.066, 0.070, 0.046), 10, 6, True, 1)
 
 def sph(az, el, r):
     a, e = math.radians(az), math.radians(el)
-    return V((math.cos(a) * math.cos(e) * r, math.sin(a) * math.cos(e) * r * 1.03, math.sin(e) * r))
-CROWN = HC + V((0.012, 0.030, 0.118))
+    y = math.sin(a) * math.cos(e) * r
+    return V((math.cos(a) * math.cos(e) * r, y * (1.28 if y > 0 else 1.03), math.sin(e) * r))   # the hair runs well back behind the skull
+CROWN = HC + V((0.012, 0.036, 0.132))
 def lock(name, az, el, reach, w, m, swirl=14.0, th=0.45, root=None, mid_r=0.128, lift=0.0):
     """a lock of hair: a flattened tube from the crown, over the skull, out to a pointed tip at (az, el, reach)"""
+    reach *= 0.90; mid_r *= 0.94                                          # hair is 0.316 wide and 0.32 deep on the sheet
     tip = HC + sph(az, el, reach) + V((0, 0, lift))
     mid = HC + sph(az - swirl, min(80.0, (el + 90) * 0.5 + 12), mid_r)
     r0 = V(root) if root is not None else CROWN
@@ -126,7 +131,7 @@ def lock(name, az, el, reach, w, m, swirl=14.0, th=0.45, root=None, mid_r=0.128,
     return obj(bm, name, m, "base", True, 1)
 
 bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=10, radius=1)      # scalp under the locks
-bmesh.ops.scale(bm, vec=(0.113, 0.118, 0.110), verts=bm.verts); bmesh.ops.translate(bm, vec=HC + V((0, 0.012, 0.014)), verts=bm.verts)
+bmesh.ops.scale(bm, vec=(0.108, 0.128, 0.124), verts=bm.verts); bmesh.ops.translate(bm, vec=HC + V((0, 0.012, 0.014)), verts=bm.verts)
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if (v.co.y < -0.012 and v.co.z < HC.z + 0.060) or v.co.z < HC.z - 0.050], context="VERTS")
 obj(bm, "hair_scalp", "hair2", "base", True, 1)
 n = 0
@@ -137,12 +142,12 @@ for az, el, reach, w, m in (                                            # nape a
 for az, el, reach, w, m in (                                            # the big swept spikes that make the silhouette
         (-5, -4, 0.182, 0.056, "hair"), (22, 6, 0.196, 0.060, "hair"), (48, 0, 0.188, 0.058, "hair"), (76, 8, 0.196, 0.060, "hair"), (104, 2, 0.188, 0.058, "hair"),
         (132, 8, 0.192, 0.058, "hair"), (160, 0, 0.184, 0.056, "hair"), (186, -6, 0.176, 0.052, "hair"), (-28, 10, 0.170, 0.050, "hair"), (208, 10, 0.170, 0.050, "hair")):
-    lock("hair_mid%d" % n, az, el, reach, w, m, swirl=20); n += 1
+    lock("hair_mid%d" % n, az, el, reach, w * 1.1, m, swirl=20, lift=0.016); n += 1
 for az, el, reach, w, m in ((10, 36, 0.196, 0.056, "hair"), (62, 40, 0.200, 0.058, "hair"), (118, 38, 0.198, 0.056, "hair"), (172, 34, 0.190, 0.054, "hair"),
                             (-40, 34, 0.176, 0.052, "hair"), (224, 36, 0.178, 0.052, "hair"), (-95, 46, 0.170, 0.052, "hair")):
-    lock("hair_top%d" % n, az, el, reach, w, m, swirl=24, mid_r=0.140); n += 1
-lock("hair_ahoge1", -70, 74, 0.215, 0.040, "hair", swirl=30, mid_r=0.150); lock("hair_ahoge2", 100, 70, 0.205, 0.036, "hair", swirl=30, mid_r=0.150)
-FR = HC + V((0, -0.030, 0.108))                                          # fringe grows from above the forehead
+    lock("hair_top%d" % n, az, el + 14, reach * 0.94, w, m, swirl=24, mid_r=0.150, lift=0.030, th=0.6); n += 1
+lock("hair_ahoge1", -70, 74, 0.225, 0.040, "hair", swirl=30, mid_r=0.165, lift=0.03); lock("hair_ahoge2", 100, 70, 0.215, 0.036, "hair", swirl=30, mid_r=0.165, lift=0.02)
+FR = HC + V((0, -0.030, 0.102))                                          # fringe grows from above the forehead
 for az, el, reach, w, m in ((-158, -2, 0.130, 0.044, "hair"), (-136, 18, 0.124, 0.040, "hair"), (-118, 24, 0.120, 0.034, "hair2"), (-93, 4, 0.126, 0.034, "hair"),
                             (-70, 25, 0.120, 0.034, "hair2"), (-50, 18, 0.124, 0.040, "hair"), (-24, -4, 0.130, 0.044, "hair")):
     lock("hair_fringe%d" % n, az, el, reach, w, m, swirl=0, root=FR, mid_r=0.124, th=0.38); n += 1
@@ -161,10 +166,10 @@ box("pouchB", "leather", "st2", (0.126, -0.020, 0.420), (0.044, 0.040, 0.058), M
 box("pouchC", "leather2", "st2", (-0.120, 0.030, 0.420), (0.040, 0.044, 0.054), Matrix.Rotation(-1.2, 3, "Z"))
 box("charm_v", "gold", "st2", (0.034, -0.096, 0.392), (0.008, 0.008, 0.034)); box("charm_h", "gold", "st2", (0.034, -0.096, 0.398), (0.022, 0.008, 0.008))
 for s, sd in ((1, "L"), (-1, "R")):                                    # straps: over one shoulder, under the other arm
-    o = thick(loft("strap" + sd, "leather", "st2", [((0, 0, -0.015), 0.136, 0.092), ((0, 0, 0.015), 0.136, 0.092)], 14, caps=False), 0.009)
-    o.matrix_world = Matrix.Translation((0, 0, 0.580)) @ Matrix.Rotation(0.60 * s, 4, "Y")
-box("strap_buckle", "steel", "st2", (0.0, -0.094, 0.585), (0.038, 0.012, 0.038), Matrix.Rotation(0.78, 3, "Y"))
-box("strap_buckle_in", "leather2", "st2", (0.0, -0.099, 0.585), (0.020, 0.008, 0.020), Matrix.Rotation(0.78, 3, "Y"))
+    o = thick(loft("strap" + sd, "leather", "st2", [((0, 0, -0.014), 0.116, 0.090), ((0, 0, 0.014), 0.116, 0.090)], 14, caps=False), 0.009)
+    o.matrix_world = Matrix.Translation((0, 0, 0.545)) @ Matrix.Rotation(0.62 * s, 4, "Y")
+box("strap_buckle", "steel", "st2", (0.0, -0.092, 0.548), (0.036, 0.012, 0.036), Matrix.Rotation(0.78, 3, "Y"))
+box("strap_buckle_in", "leather2", "st2", (0.0, -0.097, 0.548), (0.019, 0.008, 0.019), Matrix.Rotation(0.78, 3, "Y"))
 def cloth(name, m, col, a0, a1, z_top, hem0, hem1, flare, seg=6, rows=5, rag=0.03, lean=0.0, th=0.009):
     """a hanging panel round the hips: hem slopes from hem0 (at a0) to hem1 (at a1) and is torn"""
     bm = bmesh.new(); grid = []
@@ -179,40 +184,40 @@ def cloth(name, m, col, a0, a1, z_top, hem0, hem1, flare, seg=6, rows=5, rag=0.0
     for r in range(rows):
         for k in range(seg): bm.faces.new((grid[r][k], grid[r][k + 1], grid[r + 1][k + 1], grid[r + 1][k]))
     return thick(obj(bm, name, m, col), th)
-cloth("tabard_front", "red", "st2", math.radians(-98), math.radians(-28), 0.432, 0.265, 0.165, 0.020, lean=0.015)
-cloth("tabard_back", "red2", "st2", math.radians(28), math.radians(112), 0.432, 0.150, 0.200, 0.022)
+cloth("tabard_front", "red", "st2", math.radians(-88), math.radians(-18), 0.432, 0.250, 0.170, 0.022, lean=0.020)
+cloth("tabard_back", "red2", "st2", math.radians(20), math.radians(84), 0.432, 0.190, 0.240, 0.022, seg=5)
 cloth("coat_R", "suit2", "st2", math.radians(-172), math.radians(-112), 0.432, 0.330, 0.300, 0.014, seg=3, rows=2, rag=0.0)
 cloth("coat_R_trim", "steel", "st2", math.radians(-116), math.radians(-109), 0.432, 0.300, 0.296, 0.016, seg=1, rows=2, rag=0.0, th=0.011)
 cloth("coat_back", "suit2", "st2", math.radians(118), math.radians(200), 0.432, 0.310, 0.330, 0.014, seg=3, rows=2, rag=0.0)
 for s, sd in ((1, "L"), (-1, "R")):
-    loft("boot" + sd, "leather", "st2", [(mir(lerp(KNEE, ANK, .56), s), 0.056, 0.058), (mir(lerp(KNEE, ANK, .62), s), 0.052, 0.054), (mir(ANK, s), 0.046, 0.050), ((0.092 * s, 0.002, 0.022), 0.046, 0.052)], 10)
-    loft("bootCuff" + sd, "leather2", "st2", [(mir(lerp(KNEE, ANK, .53), s), 0.059, 0.061), (mir(lerp(KNEE, ANK, .60), s), 0.059, 0.061)], 10)
-    ball("bootFoot" + sd, "leather", "st2", (0.096 * s, -0.042, 0.036), (0.050, 0.088, 0.039), 10, 6, False, 0, Matrix.Rotation(-0.18 * s, 3, "Z"))
-    box("bootSole" + sd, "leather2", "st2", (0.096 * s, -0.044, 0.009), (0.094, 0.168, 0.016), Matrix.Rotation(-0.18 * s, 3, "Z"))
-    box("bootStrap" + sd, "leather2", "st2", (0.097 * s, -0.060, 0.062), (0.098, 0.026, 0.044), Matrix.Rotation(-0.18 * s, 3, "Z"))
+    loft("boot" + sd, "leather", "st2", [(mir(lerp(KNEE, ANK, .84), s), 0.042, 0.046), (mir(ANK, s), 0.041, 0.045), ((0.098 * s, 0.002, 0.022), 0.042, 0.048)], 10)
+    loft("bootCuff" + sd, "leather2", "st2", [(mir(lerp(KNEE, ANK, .80), s), 0.046, 0.050), (mir(lerp(KNEE, ANK, .88), s), 0.046, 0.050)], 10)
+    ball("bootFoot" + sd, "leather", "st2", (0.101 * s, -0.044, 0.036), (0.050, 0.094, 0.038), 10, 6, False, 0, Matrix.Rotation(-0.22 * s, 3, "Z"))
+    box("bootSole" + sd, "leather2", "st2", (0.101 * s, -0.046, 0.008), (0.098, 0.184, 0.016), Matrix.Rotation(-0.22 * s, 3, "Z"))
+    box("bootStrap" + sd, "leather2", "st2", (0.102 * s, -0.056, 0.056), (0.098, 0.026, 0.044), Matrix.Rotation(-0.22 * s, 3, "Z"))
 
 # ================================================================ stage 3: bracers, gloves, greaves, suit trim
 for s, sd in ((1, "L"), (-1, "R")):
     a, b = mir(lerp(ELB, WRI, .05), s), mir(lerp(ELB, WRI, .92), s)
-    loft("bracer" + sd, "leather", "st3", [(a, 0.047, 0.047), (lerp(a, b, .5), 0.047, 0.047), (b, 0.038, 0.038)], 8)
+    loft("bracer" + sd, "leather", "st3", [(a, 0.041, 0.041), (lerp(a, b, .5), 0.041, 0.041), (b, 0.032, 0.032)], 8)
     for t, nm in ((-0.02, "a"), (0.44, "m"), (0.84, "b")):
         p, q = lerp(a, b, t), lerp(a, b, t + 0.16)
-        loft("bracerBand" + nm + sd, "steel" if nm != "m" else "leather2", "st3", [(p, 0.052 - 0.010 * t, 0.052 - 0.010 * t), (q, 0.050 - 0.010 * t, 0.050 - 0.010 * t)], 8)
-    ball("glove" + sd, "ink", "st3", mir((HAND[0], HAND[1], HAND[2] + 0.018), s), (0.045, 0.050, 0.038), 8, 5)
-    sh0, sh1, sh2 = mir(lerp(KNEE, ANK, .02), s), mir(lerp(KNEE, ANK, .34), s), mir(lerp(KNEE, ANK, .60), s)
-    loft("greave" + sd, "steel", "st3", [(sh0, 0.058, 0.062), (sh1, 0.060, 0.064), (sh2, 0.050, 0.054)], 8)
+        loft("bracerBand" + nm + sd, "steel" if nm != "m" else "leather2", "st3", [(p, 0.046 - 0.011 * t, 0.046 - 0.011 * t), (q, 0.044 - 0.011 * t, 0.044 - 0.011 * t)], 8)
+    ball("glove" + sd, "ink", "st3", mir(lerp(WRI, HAND, .45), s), (0.033, 0.039, 0.036), 8, 5, False, 0, Matrix.Rotation(0.55 * s, 3, "Y"))
+    sh0, sh1, sh2 = mir(lerp(KNEE, ANK, .02), s), mir(lerp(KNEE, ANK, .34), s), mir(lerp(KNEE, ANK, .80), s)
+    loft("greave" + sd, "steel", "st3", [(sh0, 0.049, 0.054), (sh1, 0.050, 0.054), (lerp(sh1, sh2, .6), 0.042, 0.046), (sh2, 0.040, 0.044)], 8)
     k = mir(KNEE, s)
-    ball("kneecap" + sd, "steel", "st3", (k[0], k[1] - 0.034, k[2] + 0.012), (0.048, 0.034, 0.058), 8, 5)
-    box("greaveRidge" + sd, "steel2", "st3", (lerp(sh0, sh2, .5)[0], lerp(sh0, sh2, .5)[1] - 0.060, lerp(sh0, sh2, .5)[2]), (0.014, 0.012, 0.090))
-    loft("kneeStrap" + sd, "leather2", "st3", [(mir(lerp(HIP, KNEE, .86), s), 0.056, 0.058), (mir(lerp(HIP, KNEE, .96), s), 0.054, 0.056)], 8)
+    ball("kneecap" + sd, "steel", "st3", (k[0], k[1] - 0.034, k[2] + 0.012), (0.043, 0.032, 0.052), 8, 5)
+    box("greaveRidge" + sd, "steel2", "st3", (lerp(sh0, sh2, .5)[0], lerp(sh0, sh2, .5)[1] - 0.060, lerp(sh0, sh2, .5)[2]), (0.012, 0.012, 0.110))
+    loft("kneeStrap" + sd, "leather2", "st3", [(mir(lerp(HIP, KNEE, .86), s), 0.049, 0.053), (mir(lerp(HIP, KNEE, .96), s), 0.047, 0.051)], 8)
 for s in (1, -1):                                                      # the pale seams down the chest of the suit
-    box("seam%d" % s, "steel2", "st3", (0.046 * s, -0.083, 0.535), (0.007, 0.010, 0.120))
+    box("seam%d" % s, "steel2", "st3", (0.044 * s, -0.080, 0.500), (0.007, 0.010, 0.090))
 
 # ================================================================ stage 4: scarf
-for i, (z, rx, ry, tx, ty) in enumerate(((0.698, 0.130, 0.104, 0.12, 0.0), (0.727, 0.120, 0.102, -0.16, 0.07), (0.752, 0.098, 0.088, 0.10, -0.06))):
+for i, (z, rx, ry, tx, ty) in enumerate(((0.650, 0.116, 0.086, 0.12, 0.0), (0.678, 0.108, 0.086, -0.16, 0.07), (0.702, 0.090, 0.078, 0.10, -0.06))):
     o = loft("scarf_wrap%d" % i, "red" if i != 1 else "red2", "st4", [((0, 0, -0.022), rx * 0.80, ry * 0.80), ((0, 0, -0.010), rx, ry), ((0, 0, 0.010), rx, ry), ((0, 0, 0.022), rx * 0.80, ry * 0.80)], 12)
     o.matrix_world = Matrix.Translation((0, -0.004, z)) @ Matrix.Rotation(tx, 4, "X") @ Matrix.Rotation(ty, 4, "Y")
-ball("scarf_knot", "red2", "st4", (0.066, 0.070, 0.715), (0.034, 0.030, 0.034), 8, 5)
+ball("scarf_knot", "red2", "st4", (0.062, 0.062, 0.668), (0.034, 0.030, 0.034), 8, 5)
 def tail(name, pts, m):
     bm = bmesh.new(); rows = []
     for j, (p, w) in enumerate(pts):
@@ -221,12 +226,12 @@ def tail(name, pts, m):
     for a, b in zip(rows, rows[1:]):
         bm.faces.new((a[0], a[1], b[1], b[0])); bm.faces.new((a[1], a[2], b[2], b[1]))
     return thick(obj(bm, name, m, "st4"), 0.014)
-tail("scarf_tail", [((0.070, 0.078, 0.712), 0.030), ((0.104, 0.112, 0.650), 0.044), ((0.128, 0.136, 0.570), 0.050), ((0.150, 0.150, 0.490), 0.044), ((0.168, 0.158, 0.430), 0.026)], "red")
-tail("scarf_tail2", [((0.050, 0.086, 0.708), 0.026), ((0.066, 0.124, 0.640), 0.036), ((0.076, 0.144, 0.560), 0.032), ((0.082, 0.152, 0.500), 0.018)], "red2")
+tail("scarf_tail", [((0.060, 0.070, 0.665), 0.024), ((0.078, 0.100, 0.600), 0.032), ((0.088, 0.116, 0.520), 0.036), ((0.094, 0.124, 0.450), 0.032), ((0.098, 0.128, 0.400), 0.020)], "red")
+tail("scarf_tail2", [((0.040, 0.078, 0.662), 0.020), ((0.048, 0.108, 0.592), 0.026), ((0.052, 0.122, 0.530), 0.022), ((0.054, 0.128, 0.480), 0.012)], "red2")
 
 # ================================================================ stage 5: pauldrons, chest plate
 for s, sd in ((1, "L"), (-1, "R")):
-    c = V((0.160 * s, 0.0, 0.674)); tilt = Matrix.Rotation(-0.42 * s, 3, "Y")
+    c = V((0.142 * s, 0.0, 0.628)); tilt = Matrix.Rotation(-0.42 * s, 3, "Y")
     ball("pauldron" + sd, "steel", "st5", c, (0.068, 0.068, 0.046), 10, 6, False, 0, tilt)
     ball("pauldronLow" + sd, "steel", "st5", c + V((0.022 * s, 0, -0.040)), (0.060, 0.062, 0.036), 10, 5, False, 0, Matrix.Rotation(-0.75 * s, 3, "Y"))
     ball("pauldronRim" + sd, "steel2", "st5", c + V((0.030 * s, 0, -0.066)), (0.054, 0.056, 0.014), 10, 4, False, 0, Matrix.Rotation(-0.75 * s, 3, "Y"))
@@ -236,11 +241,11 @@ for s, sd in ((1, "L"), (-1, "R")):
         Rb = Matrix((sdv, up, nn)).transposed()
         box("crossV" + tag + sd, "ink", "st5", p, (0.016, 0.058, 0.012), Rb); box("crossH" + tag + sd, "ink", "st5", p + up * 0.004, (0.052, 0.016, 0.012), Rb)
 bm = bmesh.new()
-vs = [bm.verts.new(p) for p in ((-0.052, -0.086, 0.648), (0.052, -0.086, 0.648), (0.056, -0.092, 0.590), (0.0, -0.090, 0.520), (-0.056, -0.092, 0.590))]
+vs = [bm.verts.new(p) for p in ((-0.050, -0.084, 0.612), (0.050, -0.084, 0.612), (0.054, -0.090, 0.556), (0.0, -0.090, 0.490), (-0.054, -0.090, 0.556))]
 bm.faces.new(vs); thick(obj(bm, "chest_plate", "steel", "st5"), 0.014)
-box("chestCrossV", "ink", "st5", (0, -0.108, 0.584), (0.014, 0.008, 0.062)); box("chestCrossH", "ink", "st5", (0, -0.108, 0.594), (0.048, 0.008, 0.014))
+box("chestCrossV", "ink", "st5", (0, -0.106, 0.552), (0.014, 0.008, 0.060)); box("chestCrossH", "ink", "st5", (0, -0.106, 0.561), (0.046, 0.008, 0.014))
 for s, sd in ((1, "L"), (-1, "R")):
-    box("collar" + sd, "steel", "st5", (0.082 * s, -0.060, 0.668), (0.070, 0.016, 0.050), Matrix.Rotation(-0.5 * s, 3, "Z") @ Matrix.Rotation(-0.5 * s, 3, "Y"))
+    box("collar" + sd, "steel", "st5", (0.074 * s, -0.052, 0.626), (0.064, 0.016, 0.046), Matrix.Rotation(-0.5 * s, 3, "Z") @ Matrix.Rotation(-0.5 * s, 3, "Y"))
 
 # ================================================================ export + renders
 bpy.ops.export_scene.gltf(filepath=OUT + "/hero_v3.glb", export_apply=True)
@@ -255,6 +260,7 @@ sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); sun.data.e
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); cam.data.type = "ORTHO"; cam.data.ortho_scale = 1.10; sc.collection.objects.link(cam); sc.camera = cam
 sc.render.resolution_x, sc.render.resolution_y = 600, 760
 def shot(name, az, stages, el_deg=20):
+    cam.data.ortho_scale = 1.10
     for nm, c in COLS.items():
         if nm.startswith("st"):
             for o in c.objects: o.hide_render = nm not in stages
@@ -264,4 +270,6 @@ def shot(name, az, stages, el_deg=20):
     sc.render.filepath = OUT + "/" + name + ".png"; bpy.ops.render.render(write_still=True)
 ST = ["st2", "st3", "st4", "st5"]
 for i in range(5): shot("stage%d" % (i + 1), 30, ST[:i])
-shot("back", 205, ST); shot("side", 90, ST); shot("front", 0, ST, 8)
+shot("back", 205, ST)
+for nm, az in (("front", 0), ("side", 90), ("rear", 180)):
+    shot("full_" + nm, az, ST, 0); shot("body_" + nm, az, [], 0)
