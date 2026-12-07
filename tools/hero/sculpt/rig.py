@@ -57,7 +57,7 @@ zb = [0.66, 0.615, 0.57, 0.525, 0.49]; za = [0.66, 0.58, 0.50, 0.42, 0.35]
 for i in range(4):
     B["n%d" % (60 + i)] = ("chest" if i == 0 else "n%d" % (59 + i), tailB(zb[i]), [(tailB(zb[i]), tailB(zb[i + 1]))])
     B["n%d" % (70 + i)] = ("chest" if i == 0 else "n%d" % (69 + i), tailA(za[i]), [(tailA(za[i]), tailA(za[i + 1]))])
-B["sword"] = ("elR", mir((0.228, -0.045, 0.375)), None); B["core"] = ("elL", (0.205, -0.075, 0.44), None)
+B["sword"] = ("elR", mir((0.228, -0.045, 0.375)), None); B["core"] = ("elL", (0.222, -0.045, 0.445), None)
 NAMES = list(B); SKIN = [n for n in NAMES if B[n][2]]; CH_B = ["n60", "n61", "n62", "n63"]; CH_A = ["n70", "n71", "n72", "n73"]
 
 # ------------------------------------------------------------------ the figure as a grid of cubes, and walking distances through it
@@ -92,6 +92,7 @@ for k, nm in enumerate(SKIN):
 vcell = cell(P); _, vj = ctree.query(vcell); DV = D[:, vj].T                 # walking distance from every point to every bone
 DV = np.where(np.isfinite(DV), DV, 9.0) + 0.004
 
+NSMOOTH = 16
 # ------------------------------------------------------------------ who may follow what
 si = {n: i for i, n in enumerate(SKIN)}; allow = np.ones((len(P), len(SKIN)), bool)
 chain = np.array([n in CH_A or n in CH_B for n in SKIN]); allow[:, chain] = False
@@ -126,6 +127,18 @@ for _ in range(3):
     Ww = np.zeros((weld.max() + 1, len(SKIN))); np.add.at(Ww, weld, Wt); cnt = np.bincount(weld, minlength=weld.max() + 1)[:, None]; Ww /= cnt
     sm = (0.5 * Ww + 0.5 * (Aw @ Ww) / deg[:, None])[weld]; sm = np.where(allow, sm, 0); sm /= np.maximum(sm.sum(1, keepdims=True), 1e-9)
     Wt = np.where(fixed[:, None], Wt, sm)
+# shading normals: evened out, so light falls on the figure in broad bands (the fine surface stays in the picture);
+# the hair leans on a ball round the head, and the face plate is one flat tone
+tn = np.cross(P[IDX[:, 1]] - P[IDX[:, 0]], P[IDX[:, 2]] - P[IDX[:, 0]]); Nw = np.zeros((weld.max() + 1, 3))
+for k in range(3): np.add.at(Nw, weld[IDX[:, k]], tn)
+def unit(v): return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
+Nw = unit(Nw)
+for _ in range(NSMOOTH): Nw = unit(0.5 * Nw + 0.5 * (Aw @ Nw) / deg[:, None])
+SN = Nw[weld]; hair = vc == 0
+SN[hair] = unit(0.55 * SN[hair] + 0.45 * unit(P[hair] - np.array([0.0, 0.0, 0.83])))
+plate = (GUV[:, 1] > 0.872) & (GUV[:, 0] < 0.252); SN[plate | ((vc == 1) & (z > 0.69))] = unit(np.array([0.0, -0.55, 0.83]))      # ... and the skin round it, so the plate's rim does not show
+print("face plate points", int(plate.sum()), "normals agree with the model's own:", round(float(((SN * np.stack([GN[:, 0], -GN[:, 2], GN[:, 1]], 1)).sum(1) > 0).mean()), 3))
+GN = np.stack([SN[:, 0], SN[:, 2], -SN[:, 1]], 1)
 top = np.argsort(-Wt, 1)[:, :4]; tw = np.take_along_axis(Wt, top, 1); tw[tw < 0.02] = 0; tw /= tw.sum(1, keepdims=True)
 print("points with 1/2/3/4 joints:", [(np.count_nonzero(tw > 0, axis=1) == k).sum() for k in (1, 2, 3, 4)])
 
@@ -177,7 +190,8 @@ def take(old_name, parent, new_name, offset=(0, 0, 0)):
 blade = [c for c in OJ["nodes"][on["sword"]]["children"] if "mesh" in OJ["nodes"][c] and OJ["nodes"][c].get("name") != "edge"][0]
 take(OJ["nodes"][blade]["name"], idx["sword"], "n28"); take("edge", idx["sword"], "edge")
 cm = OJ["meshes"][OJ["nodes"][on["core"]]["mesh"]]; nodes[idx["core"]]["mesh"] = len(meshes)
-meshes.append({"primitives": [{"attributes": {k: g.add(oacc(v).astype(np.float32), {3: "VEC3", 4: "VEC4"}[oacc(v).shape[1]], 34962, k == "POSITION") for k, v in p["attributes"].items()},
+CORE = np.array([0.55, 0.5, 0.42])                                         # the coal is a small gem on the bracer here, not the block the first hero's gauntlet held
+meshes.append({"primitives": [{"attributes": {k: g.add((oacc(v) * (CORE if k == "POSITION" else 1)).astype(np.float32), {3: "VEC3", 4: "VEC4"}[oacc(v).shape[1]], 34962, k == "POSITION") for k, v in p["attributes"].items()},
                                "indices": g.add(oacc(p["indices"]).astype(np.uint32).ravel(), "SCALAR", 34963)} for p in cm["primitives"]], "name": "core"})
 doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [root]}], "nodes": nodes, "meshes": meshes, "skins": skins,
        "materials": [{"name": "hero", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0, "roughnessFactor": 1}}],

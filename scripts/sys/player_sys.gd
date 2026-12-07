@@ -180,6 +180,7 @@ var enRegen = 6.0
 var moveMul = 1.0
 
 
+var lookUp := 0.0                # how far the head is lifted towards the camera
 const HERO_RIG := "hero2"      # "hero" is the first, jointed-blocks hero; "hero2" the skinned one made from the sculpt
 
 func init(scene = null) -> void:
@@ -192,9 +193,28 @@ func init(scene = null) -> void:
 				var hm: ShaderMaterial = G.World.make_material("res://shaders/hero.gdshader")
 				var src: Material = mi.mesh.surface_get_material(0)
 				if src is BaseMaterial3D:
-					hm.set_shader_parameter("albedo_tex", src.albedo_texture)
+					# smaller copies of the picture for when the hero is small on screen: a calm colour instead of a random speck of it
+					var tex: Texture2D = src.albedo_texture
+					var im: Image = tex.get_image() if tex != null else null
+					if im != null:
+						if im.is_compressed(): im.decompress()
+						im.generate_mipmaps()
+						tex = ImageTexture.create_from_image(im)
+					hm.set_shader_parameter("albedo_tex", tex)
 				mi.material_override = hm
 				rig["mat2"] = hm
+				# the figure throws no shadow on itself; a flat copy on the ground throws its shadow there (hero_shadow.gdshader)
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var sh := MeshInstance3D.new()
+				sh.mesh = mi.mesh; sh.skin = mi.skin
+				mi.get_parent().add_child(sh)
+				sh.transform = mi.transform; sh.skeleton = mi.skeleton
+				sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				sh.extra_cull_margin = 8.0
+				var sm := ShaderMaterial.new()
+				sm.shader = load("res://shaders/hero_shadow.gdshader")
+				sh.material_override = sm
+				rig["shadow_mat"] = sm
 	# the two torn scarf tails hang from the chest, four links each
 	if not rig.has("scarf") and rig.has("chest"):
 		var heads := []
@@ -1488,11 +1508,19 @@ func anim(dt: float, _air = false) -> void:
 		else:
 			C[k] = G.damp(C[k], T[k], rate, dt)
 	rig.root.position = Vector3(x, visY, z); rig.root.rotation.y = yaw
+	if rig.has("shadow_mat"):
+		rig.shadow_mat.set_shader_parameter("ground_y", G.World.groundY(x, z))
+		rig.shadow_mat.set_shader_parameter("sun_dir", G.World.sun_dir)
 	var syq := 1.0 + sq
 	var sxq := 1.0 / sqrt(syq)
 	rig.root.scale = Vector3(1.2 * sxq, 1.2 * syq, 1.2 * sxq)
+	# seen from above, a face hides under its fringe: when the hero faces the camera the head lifts a little towards it
+	if rig.has("skel") and G.R != null and G.R.camera != null:
+		var cz: Vector3 = G.R.camera.global_transform.basis.z
+		var toward: float = (sin(yaw) * cz.x + cos(yaw) * cz.z) / maxf(G.hypot(cz.x, cz.z), 0.001)
+		lookUp = G.damp(lookUp, clampf(toward * 1.6, 0.0, 1.0) * clampf((float(G.R.pitch) - 0.35) * 0.9, 0.0, 0.32), 8.0, dt)
 	rig.body.position.y = C.bodyY; rig.body.rotation.x = C.bodyRx; rig.body.rotation.z = C.bodyRz; rig.body.rotation.y = C.spin; rig.hips.rotation.y = C.hipsRy
-	rig.chest.rotation.y = C.chestRy - C.hipsRy; rig.chest.rotation.x = C.chestRx; rig.head.rotation.x = C.headRx; rig.head.rotation.y = C.headRy
+	rig.chest.rotation.y = C.chestRy - C.hipsRy; rig.chest.rotation.x = C.chestRx; rig.head.rotation.x = C.headRx - lookUp; rig.head.rotation.y = C.headRy
 	rig.shR.rotation.y = C.shRy; rig.armR.rotation.z = C.aRz; rig.armR.rotation.x = C.aRx; rig.elR.rotation.x = C.elR; rig.sword.rotation.x = C.swX
 	rig.shL.rotation.y = C.shLy; rig.armL.rotation.z = C.aLz; rig.armL.rotation.x = C.aLx; rig.elL.rotation.x = C.elL
 	rig.legL.rotation.x = C.legL; rig.legR.rotation.x = C.legR; rig.knL.rotation.x = C.knL; rig.knR.rotation.x = C.knR

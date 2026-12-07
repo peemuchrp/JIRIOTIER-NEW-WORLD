@@ -19,3 +19,11 @@ Pictures: `docs/hero_from_sculpt.png` (top: smooth, bottom: cubes), `docs/hero_p
 
 In the game: `assets/rigs/hero2.glb`, chosen by `HERO_RIG` in `scripts/sys/player_sys.gd`; `G.load_rig` copies the joints onto the skin's bones every frame.
 Picture from the running web build: `docs/hero_in_game_v1.png`.
+
+Notes on the look in the game (second pass):
+- `rig.py` evens out the shading normals (the fine surface stays in the picture), leans the hair's on a ball round the head, and gives the face one flat tone.
+- The face is a plate with a hand-drawn picture (eyes, fringe locks, jaw) in the bottom-left 256 x 128 texels of the texture; `lowpoly.py` draws it.
+- `rules.json` also takes `pieces` (a piece by its number) and `zone` (one material inside a box becomes another: the gold pendant, a stray patch).
+- In the game the hero throws no shadow on itself: a flat copy on the ground throws the shadow (`shaders/hero_shadow.gdshader`), and the head lifts a little
+  towards the camera when the hero faces it (`lookUp` in `scripts/sys/player_sys.gd`). The camera now zooms in to 3.8 m of view height.
+Picture from the running web build: `docs/hero_in_game_v2.png`.

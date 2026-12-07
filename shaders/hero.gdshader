@@ -1,8 +1,9 @@
 // Characters: lit by a key light that travels with the camera (upper left, in front), cut into six steps, warm on the lit side
 // and cool in the shade - so a figure reads the same from every side. Standing in a shadow or under a cloud dims it.
 shader_type spatial;
+render_mode cull_disabled;      // thin cloth and the gaps a moving joint opens show their other side, not the ground behind
 #include "common.gdshaderinc"
-uniform sampler2D albedo_tex : filter_nearest;
+uniform sampler2D albedo_tex : filter_nearest_mipmap;
 uniform vec3 tint = vec3(1.0);
 uniform float flash = 0.0;
 varying vec3 wpos;
@@ -13,7 +14,10 @@ void vertex() {
 }
 
 void fragment() {
-	base = texture(albedo_tex, UV).rgb * tint;
+	// the smaller copies of the picture only as far as the third: past that, neighbouring patches of the picture would run together
+	vec2 tx = UV * vec2(textureSize(albedo_tex, 0));
+	float lod = 0.5 * log2(max(max(dot(dFdx(tx), dFdx(tx)), dot(dFdy(tx), dFdy(tx))), 1.0));
+	base = textureLod(albedo_tex, UV, clamp(lod - 0.5, 0.0, 3.0)).rgb * tint;
 	ALBEDO = vec3(0.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

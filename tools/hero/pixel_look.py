@@ -2,7 +2,7 @@
 dark chequered floor with a hard shadow. Three copies of the model stand side by side (front three-quarter, side, back three-quarter).
 What it does to the model is only what a game shader can do too: colour x light step, picture made small, outline on edges.
 
-Run: python3 pixel_look.py <model.glb> <out.png> [pixels across, default 240]"""
+Run: python3 pixel_look.py <model.glb> <out.png> [pixels across, default 240] [camera height in degrees, default 20] [three turns, default 35,90,145]"""
 import sys, math
 import numpy as np
 import bpy
@@ -12,6 +12,7 @@ from scipy import ndimage as ndi
 
 src, out = sys.argv[1], sys.argv[2]
 AW = int(sys.argv[3]) if len(sys.argv) > 3 else 240; AH = AW * 3 // 4; UP = 5
+ELEV = float(sys.argv[4]) if len(sys.argv) > 4 else 20.0; TURNS = tuple(float(v) for v in sys.argv[5].split(",")) if len(sys.argv) > 5 else (35, 90, 145)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)
 base = [o for o in bpy.data.objects if o.type == "MESH"][0]; me = base.data
@@ -40,7 +41,7 @@ def m_chk(nt, o):
 MA = mat("albedo", m_albedo); MC = mat("clay", m_clay); MD = mat("depth", m_depth); MK = mat("black", m_flat((0, 0, 0))); MW = mat("white", m_flat((1, 1, 1))); MF = mat("chk", m_chk)
 sc = bpy.context.scene
 heroes = []
-for i, az in enumerate((35, 90, 145)):
+for i, az in enumerate(TURNS):
     ob = base if i == 0 else base.copy()
     if i: sc.collection.objects.link(ob)
     ob.rotation_mode = "XYZ"; ob.rotation_euler = (0, 0, math.radians(-az)); ob.location = ((i - 1) * 0.6, 0, 0); heroes.append(ob)
@@ -52,7 +53,7 @@ w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; bg = w.node_tree
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); sun.data.energy = 3.0; sun.data.angle = 0.01; sc.collection.objects.link(sun)
 sun.rotation_euler = Vector((-0.55, -0.75, 1.0)).to_track_quat("Z", "Y").to_euler()
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); cam.data.type = "ORTHO"; cam.data.ortho_scale = 1.78; sc.collection.objects.link(cam); sc.camera = cam
-el = math.radians(20); d = Vector((0, -math.cos(el), math.sin(el))); cam.location = Vector((0, 0, 0.5)) + d * 8; cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
+el = math.radians(ELEV); d = Vector((0, -math.cos(el), math.sin(el))); cam.location = Vector((0, 0, 0.5)) + d * 8; cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
 def shoot(hm, fm, samples, world, soft=False):
     sc.cycles.filter_width = 1.1 if soft else 0.01
     me.materials.clear(); me.materials.append(hm); fl.data.materials.clear(); fl.data.materials.append(fm)

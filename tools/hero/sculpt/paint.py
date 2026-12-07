@@ -61,6 +61,7 @@ def seg_at(view, h, z):
 for view, h, z, c in RULES.get("picks", []):
     sgi = seg_at(view, h, z); print("pick", view, h, z, "->", sgi, "size", int(sz[sgi]) if sgi >= 0 else 0, CLS[cls[sgi]] if sgi >= 0 else "-", "=>", c)
     if sgi >= 0: cls[sgi] = CLS.index(c)
+for pid, c in RULES.get("pieces", []): cls[pid] = CLS.index(c); print("piece", pid, "=>", c)      # a piece named by its number
 vc = cls[L].copy()                                                         # class of every point
 for view, h, z, z0, z1, c in RULES.get("below", []):                       # part of one piece between two heights
     sgi = seg_at(view, h, z); mk = (L == sgi) & (P[:, 2] >= z0) & (P[:, 2] < z1); vc[mk] = CLS.index(c); print("band", sgi, int(mk.sum()))
@@ -69,6 +70,8 @@ for view, h, z, x0, x1, y0, y1, z0, z1, c in RULES.get("box", []):         # par
 for view, h, z, zt, r, c in RULES.get("cloth", []):                          # what hangs clear of both legs
     sgi = seg_at(view, h, z); dl = np.hypot(P[:, 0] - 0.0625, P[:, 1] + 0.049); dr = np.hypot(P[:, 0] + 0.069, P[:, 1] + 0.049)
     mk = (L == sgi) & (P[:, 2] < zt) & (dl > r) & (dr > r); vc[mk] = CLS.index(c); print("cloth", sgi, int(mk.sum()))
+for x0, x1, y0, y1, z0, z1, c0, c in RULES.get("zone", []):               # everything of one material inside a box becomes another (a drawn-on detail, or a stray patch)
+    mk = (vc == CLS.index(c0)) & (P[:, 0] >= x0) & (P[:, 0] < x1) & (P[:, 1] >= y0) & (P[:, 1] < y1) & (P[:, 2] >= z0) & (P[:, 2] < z1); vc[mk] = CLS.index(c); print("zone", c0, "->", c, int(mk.sum()))
 if "face" in RULES:                                                       # the lock of hair over the face is one piece with the face: tell them apart by the clean half
     view, h, z = RULES["face"]; sgi = seg_at(view, h, z); mk = L == sgi; print("face piece", sgi, int(mk.sum()))
     B = 0.004; gi = np.floor(np.abs(P[:, 0]) / B).astype(int); gz = np.floor(P[:, 2] / B).astype(int); fmap = np.full((80, 260), 9.0)
