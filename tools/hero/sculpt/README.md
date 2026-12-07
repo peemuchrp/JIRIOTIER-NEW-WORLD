@@ -10,7 +10,12 @@ These steps turn it into something the game can carry. Run in this order, `<w>` 
    (`../ref/full_turnaround.jpg`), then the hand corrections in `rules.json` (a point on a view -> the piece under it -> material)
 5. `python3 lowpoly.py <w>/sculpt.npz <w>/p4_vc.npy <w>/seg_e.npz <out.glb> 24000` - smooth game model: fringe trimmed so the face shows, colours baked into a 1024 picture wrapped round it
    then `python3 ../pixel_look.py <out.glb> <picture.png>` draws it the way the target picture is drawn (big pixels, three tones, outline)
-6. `python3 ../cast.py <w>/sculpt.npz <w>/sculpt_vn.npy <w>/p3_vc.npy <w>/seg_e.npz <w> 96` - the same as a figure of cubes
+6. `python3 rig.py <out.glb> <out>_src.npz ../../../assets/rigs/hero.glb ../../../assets/rigs/hero2.glb` - joints with the names the game turns
+   (one skin walked through a grid of cubes; scarf tails on two chains; sword and gauntlet coal taken from the old hero)
+7. `python3 ../cast.py <w>/sculpt.npz <w>/sculpt_vn.npy <w>/p3_vc.npy <w>/seg_e.npz <w> 96` - the same as a figure of cubes
 
 Results kept: `assets/hero_wip/hero_sculpt_low.glb` (24,000 triangles, 0.5 MB) and `assets/hero_wip/hero_cast_96.npz` (cube grid).
 Pictures: `docs/hero_from_sculpt.png` (top: smooth, bottom: cubes), `docs/hero_pixel_look_v1.png` (top: the target, bottom: ours).
+
+In the game: `assets/rigs/hero2.glb`, chosen by `HERO_RIG` in `scripts/sys/player_sys.gd`; `G.load_rig` copies the joints onto the skin's bones every frame.
+Picture from the running web build: `docs/hero_in_game_v1.png`.

@@ -82,9 +82,12 @@ if "face" in RULES:                                                       # the 
 if "eyes" in RULES:                                                       # both eyes open to view: the lock that hangs over one is painted as face below the brow line
     zb, ex, ez, hw, hh = RULES["eyes"]; fp = seg_at(*RULES["face"]); front = (P[:, 1] < -0.04) & (VN[:, 1] < -0.2)
     low = (L == fp) & (vc == CLS.index("hair")) & (P[:, 2] < zb) & (P[:, 1] < 0) & (np.abs(P[:, 0]) < 0.075); vc[low] = CLS.index("skin")
-    for sx in (-1, 1):
-        e = front & (((P[:, 0] - sx * ex) / hw) ** 2 + ((P[:, 2] - ez) / hh) ** 2 < 1) & np.isin(vc, [CLS.index("skin"), CLS.index("eye")]); vc[e] = CLS.index("eye"); print("eye", sx, int(e.sum()))
+    # ... and laid flat onto the face, whose shape there is known from the clean half (a face is the same on both sides)
+    fm = np.where(fmap > 8, np.nan, fmap); bad = np.isnan(fm); idx = ndi.distance_transform_edt(bad, return_distances=False, return_indices=True); fm = ndi.gaussian_filter(fm[idx[0], idx[1]], 1.2)
+    tgt = fm[gi, gz]; P[low, 1] = np.maximum(P[low, 1], tgt[low] - 0.002); print("lock laid onto the face:", int(low.sum()), "points")
+    np.save(OUT + "_face.npy", fm.astype(np.float32))                      # depth of the face surface over (|x|, z) in cells of 0.004, for the face plate
 np.save(OUT + "_vc.npy", vc.astype(np.int8))
+np.save(OUT + "_P.npy", P.astype(np.float32))
 SHOW = {"hair": (236, 238, 240), "skin": (244, 196, 160), "red": (176, 40, 48), "dark": (48, 48, 58), "brown": (124, 82, 54), "steel": (170, 178, 190), "gold": (230, 190, 70), "eye": (110, 44, 36)}
 colv = np.array([SHOW[c] for c in CLS], float)[vc]
 def view_img(view, RR, x0, x1, z0, z1, numbers=True):

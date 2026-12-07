@@ -121,4 +121,28 @@ static func load_rig(name: String, material: Material = null) -> Dictionary:
 				rig[base][idx] = n
 		if n is MeshInstance3D:
 			n.material_override = mat
+	# a rig with one skin: its bones are named b_<joint>; every frame each bone copies the joint the game turns
+	for sk in root.find_children("*", "Skeleton3D", true, false):
+		var pairs := []
+		for i in sk.get_bone_count():
+			var bn: String = sk.get_bone_name(i)
+			if bn.begins_with("b_") and rig.has(bn.substr(2)) and rig[bn.substr(2)] is Node3D:
+				pairs.append([i, rig[bn.substr(2)]])
+		rig["skel"] = sk
+		rig["bones"] = pairs
+		var follow := RigFollow.new()
+		follow.skel = sk
+		follow.pairs = pairs
+		follow.process_priority = 1000
+		root.add_child(follow)
+		break
 	return rig
+
+
+## Copies the joints of a rig onto the bones of its skin, after everything else has moved them this frame.
+class RigFollow extends Node:
+	var skel: Skeleton3D
+	var pairs := []
+	func _process(_dt: float) -> void:
+		for p in pairs:
+			skel.set_bone_pose(p[0], p[1].transform)

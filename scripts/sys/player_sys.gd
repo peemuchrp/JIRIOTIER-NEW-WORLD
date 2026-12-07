@@ -180,9 +180,21 @@ var enRegen = 6.0
 var moveMul = 1.0
 
 
+const HERO_RIG := "hero2"      # "hero" is the first, jointed-blocks hero; "hero2" the skinned one made from the sculpt
+
 func init(scene = null) -> void:
-	rig = G.load_rig("hero")
+	rig = G.load_rig(HERO_RIG)
 	rig.root.scale = Vector3.ONE * 1.2
+	# the skinned hero carries its colours in a picture; it gets the character shader that reads one
+	if rig.has("skel"):
+		for mi in rig.root.find_children("*", "MeshInstance3D", true, false):
+			if mi.skin != null:
+				var hm: ShaderMaterial = G.World.make_material("res://shaders/hero.gdshader")
+				var src: Material = mi.mesh.surface_get_material(0)
+				if src is BaseMaterial3D:
+					hm.set_shader_parameter("albedo_tex", src.albedo_texture)
+				mi.material_override = hm
+				rig["mat2"] = hm
 	# the two torn scarf tails hang from the chest, four links each
 	if not rig.has("scarf") and rig.has("chest"):
 		var heads := []
@@ -1499,14 +1511,18 @@ func anim(dt: float, _air = false) -> void:
 		for i in 4:
 			var g: Node3D = scarf[s][i]
 			var tgt: float = (0.35 + sp * 0.9 if i == 0 else 0.1 + sp * 0.28) + sin(time * (7.0 + sp * 5.0) + i * 0.9 + s * 1.7) * (0.06 + sp * 0.16)
+			if rig.has("skel"):      # the sculpted tails already hang back at rest: they only lift with speed, and less
+				tgt = (sp * 0.42 if i == 0 else sp * 0.12) + sin(time * (7.0 + sp * 5.0) + i * 0.9 + s * 1.7) * (0.03 + sp * 0.07)
 			g.rotation.x = G.damp(g.rotation.x, tgt - C.bodyRx * (1.0 if i == 0 else 0.0), 12, dt)
 			g.rotation.z = sin(time * 5.0 + i + s * 2) * 0.08 * (1.0 + sp) + (0.06 if s else -0.06) - C.bodyRz * 0.5
 	# a flash over the whole figure: after a perfect dodge, a parry, an edge hit (flash > 0) or a wound (flash < 0)
 	if flash != 0.0:
 		rig.mat.set_shader_parameter("flash", absf(flash))
+		if rig.has("mat2"): rig.mat2.set_shader_parameter("flash", absf(flash))
 		flash = 0.0 if absf(flash) < 0.05 else flash * exp(-8.0 * dt)
 	else:
 		rig.mat.set_shader_parameter("flash", 0.0)
+		if rig.has("mat2"): rig.mat2.set_shader_parameter("flash", 0.0)
 	rig.root.visible = not (hurtT > 0.0 and st != "dash" and st != "ult" and st != "skill" and st != "zip" and st != "parry" and not (counterT > 0.0) and not linkStrike and not dead
 		and int(floor(time * 20.0)) % 2 == 0 and flash == 0.0 and hp > 0 and hurtT < 0.7 and st != "beam")
 	var chg: float = minf(1.0, (chargeT - 0.22) / chargeTime()) if chargeT >= 0.22 else 0.0
