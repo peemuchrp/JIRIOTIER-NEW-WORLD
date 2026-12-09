@@ -181,7 +181,7 @@ var moveMul = 1.0
 
 
 var lookUp := 0.0                # how far the head is lifted towards the camera
-const HERO_RIG := "hero3"      # "hero": the first, jointed-blocks hero; "hero2": the smooth skinned one from the sculpt; "hero3": the same figure cast into cubes
+const HERO_RIG := "hero2"      # "hero": the first, jointed-blocks hero; "hero2": the smooth skinned one from the sculpt; "hero3": the same figure cast into cubes
 
 func init(scene = null) -> void:
 	rig = G.load_rig(HERO_RIG)
